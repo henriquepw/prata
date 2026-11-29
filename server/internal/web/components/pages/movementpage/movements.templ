@@ -5,9 +5,12 @@ import (
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/actionbar"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/button"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/checkbox"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/empty"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/formfield"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/icon"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/input"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/nativeselect"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/panel"
@@ -20,38 +23,53 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 )
 
-// movementsPage is the review screen: the "Importar arquivo" form over the list of pending movements.
+// movementsPage is the review screen: the list of pending movements, whose header opens the "Importar arquivo" dialog.
 templ movementsPage(s layout.Props, view movementsView) {
 	@layout.Layout(s) {
-		<div class="flex flex-col gap-5">
-			@importPanel(view)
+		<div class="flex flex-col gap-5 pb-12">
 			@movementsPanel(view)
+			if len(view.Movements) > 0 {
+				@batchForm(view.Categories)
+			}
 		</div>
+		@importDialog(view)
 	}
 }
 
-// importPanel is the form that sends one file to the session's account: a drop zone to click or drop the file on,
-// and the submit button, at the right, once there is a file. The summary or the error of the last import goes under
-// it. A response, a 422 included, swaps the screen's main.
-templ importPanel(view movementsView) {
-	@panel.Panel(l10n.T(ctx, "movements.import"), "", nil) {
-		<form id="import-form" hx-post="/movements/import" hx-encoding="multipart" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find [type=submit]" class="group/import flex flex-col gap-5">
-			<input type="hidden" name="confirm_currency"/>
-			<label class="group/drop relative flex cursor-pointer flex-col items-center gap-2.5 border border-dashed border-line px-4 py-10 text-center transition-colors focus-within:border-primary hover:border-primary aria-[invalid]:border-destructive" aria-invalid?={ view.Error != "" }>
-				<input type="file" name="file" class="absolute inset-0 cursor-pointer opacity-0" required aria-label={ l10n.T(ctx, "movements.file") } onchange={ templ.JSUnsafeFuncCall(showFileName) }/>
-				<span class="text-xs group-has-invalid/drop:tracking-wider group-has-invalid/drop:uppercase">{ l10n.T(ctx, "movements.drop") }</span>
-				@formfield.Note(l10n.T(ctx, "movements.file_hint"), view.Error)
-			</label>
-			<div class="flex justify-end group-has-invalid/import:hidden">
-				@button.Button(button.Props{Type: button.TypeSubmit, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "movements.importing")}}) {
-					<span>&gt; { l10n.T(ctx, "movements.import_submit") }</span>
-				}
-			</div>
-		</form>
-		if view.Summary != "" {
-			<p role="status" class="text-xs text-muted-foreground">{ view.Summary }</p>
-		}
+// importAction is the movements panel's button that opens the import dialog.
+templ importAction() {
+	@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantOutline, Size: button.SizeSm, Attributes: templ.Attributes{"onclick": templ.JSUnsafeFuncCall(openImport)}}) {
+		{ l10n.T(ctx, "movements.import") }
 	}
+}
+
+const openImport = "document.getElementById('import-dialog').showModal()"
+
+// importDialog is the centered dialog with the form that sends one file to the session's account: a drop zone to
+// click or drop the file on, and the submit button, at the right, once there is a file. A response, a 422 included,
+// swaps the screen's main, which closes the dialog; data-open reopens it with the error of a refused file.
+templ importDialog(view movementsView) {
+	<dialog id="import-dialog" aria-label={ l10n.T(ctx, "movements.import") } data-open?={ view.Error != "" } class="m-auto w-full max-w-xl overflow-visible bg-transparent p-4 text-foreground backdrop:bg-(--scrim) backdrop:backdrop-blur-xs">
+		<div class={ panel.Box, "bg-background" }>
+			<header class={ panel.Head }>
+				<h2 class={ panel.Title }>{ l10n.T(ctx, "movements.import") }</h2>
+				<button type="button" class={ style.TextAction } aria-label={ l10n.T(ctx, "sheet.close") } onclick={ templ.JSUnsafeFuncCall(sheet.Close) }>[esc ✕]</button>
+			</header>
+			<form id="import-form" hx-post="/movements/import" hx-encoding="multipart" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find [type=submit]" class="group/import flex flex-col gap-5">
+				<input type="hidden" name="confirm_currency"/>
+				<label class="group/drop relative flex cursor-pointer flex-col items-center gap-2.5 border border-dashed border-line px-4 py-10 text-center transition-colors focus-within:border-primary hover:border-primary aria-[invalid]:border-destructive" aria-invalid?={ view.Error != "" }>
+					<input type="file" name="file" class="absolute inset-0 cursor-pointer opacity-0" required aria-label={ l10n.T(ctx, "movements.file") } onchange={ templ.JSUnsafeFuncCall(showFileName) }/>
+					<span class="text-xs group-has-invalid/drop:tracking-wider group-has-invalid/drop:uppercase">{ l10n.T(ctx, "movements.drop") }</span>
+					@formfield.Note(l10n.T(ctx, "movements.file_hint"), view.Error)
+				</label>
+				<div class="flex justify-end group-has-invalid/import:hidden">
+					@button.Button(button.Props{Type: button.TypeSubmit, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "movements.importing")}}) {
+						<span>&gt; { l10n.T(ctx, "movements.import_submit") }</span>
+					}
+				</div>
+			</form>
+		</div>
+	</dialog>
 }
 
 const showFileName = "this.nextElementSibling.textContent = this.files[0]?.name ?? ''"
@@ -78,18 +96,21 @@ templ currencyDialog(v currencyView) {
 
 const confirmCurrency = "const f = document.getElementById('import-form'); f.elements.confirm_currency.value = '1'; this.closest('dialog').close(); f.requestSubmit()"
 
-// movementsPanel lists the pending movements.
+// movementsPanel lists the pending movements, under the summary of the last import, with the import button in its
+// header.
 templ movementsPanel(view movementsView) {
-	@panel.Panel(l10n.T(ctx, "nav.movements"), "", nil) {
+	@panel.Panel(l10n.T(ctx, "nav.movements"), "", importAction()) {
+		if view.Summary != "" {
+			<p role="status" class="mb-5 text-xs text-muted-foreground">{ view.Summary }</p>
+		}
 		if len(view.Movements) == 0 {
 			@empty.Empty(l10n.T(ctx, "movements.empty"))
 		} else {
-			@batchForm(view.Categories)
 			@table.Table() {
 				@table.Header() {
 					@table.Row() {
 						@table.Head() {
-							<input type="checkbox" aria-label={ l10n.T(ctx, "movements.select_all") } onclick={ templ.JSUnsafeFuncCall(selectAll) }/>
+							@checkbox.Checkbox(checkbox.Props{Form: "batch", Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "movements.select_all"), "onchange": templ.JSUnsafeFuncCall(selectAll)}})
 						}
 						@table.Head() {
 							{ l10n.T(ctx, "field.date") }
@@ -104,6 +125,9 @@ templ movementsPanel(view movementsView) {
 							{ l10n.T(ctx, "kind.label") }
 						}
 						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
+							{ l10n.T(ctx, "field.category") }
+						}
+						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
 							{ l10n.T(ctx, "movements.bank_account") }
 						}
 						@table.Head() {
@@ -115,13 +139,13 @@ templ movementsPanel(view movementsView) {
 					for _, m := range view.Movements {
 						@table.Row() {
 							@table.Cell() {
-								<input type="checkbox" form="batch" name="id" value={ m.ID } aria-label={ m.Description }/>
+								@checkbox.Checkbox(checkbox.Props{Form: "batch", Name: "id", Value: m.ID.String(), Attributes: templ.Attributes{"aria-label": m.Description, "onchange": templ.JSUnsafeFuncCall(actionbar.Sync)}})
 							}
 							@table.Cell(table.CellProps{Class: "tabular-nums text-muted-foreground"}) {
 								{ movementDate(ctx, m.OccurredAt) }
 							}
 							@table.Cell(table.CellProps{Class: "whitespace-normal"}) {
-								@entry.Description(&m.Description)
+								@input.Input(input.Props{Name: "description", Form: reviewFormID(m), Value: m.Description, Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "field.description")}})
 							}
 							@table.Cell(table.CellProps{Class: "text-right tabular-nums " + entry.KindClass(m.Kind)}) {
 								{ prefs.Money(ctx, form.Signed(m.Kind, m.Amount)) }
@@ -129,11 +153,17 @@ templ movementsPanel(view movementsView) {
 							@table.Cell(table.CellProps{Class: "@max-2xl/console:hidden"}) {
 								{ l10n.T(ctx, "kind."+m.Kind) }
 							}
+							@table.Cell() {
+								if m.Kind == "OUTCOME" {
+									@categorySelect(view.Categories, reviewFormID(m))
+								}
+							}
 							@table.Cell(table.CellProps{Class: "@max-2xl/console:hidden text-muted-foreground"}) {
-								{ l10n.T(ctx, "movements.kind."+m.BankAccountKind) } { m.Institution } { m.BankAccount }
+								{{ bankAccount := l10n.T(ctx, "movements.kind."+m.BankAccountKind) + " " + m.Institution + " " + m.BankAccount }}
+								<span class="block max-w-40 truncate" title={ bankAccount }>{ bankAccount }</span>
 							}
 							@table.Cell() {
-								@reviewForm(m, view.Categories)
+								@reviewForm(m)
 								@occurrenceConfirm(m, occurrencesFor(m, view.Occurrences))
 							}
 						}
@@ -144,26 +174,25 @@ templ movementsPanel(view movementsView) {
 	}
 }
 
-// reviewForm confirms a movement as a transaction, editing only its description and, for an expense, its category
-// (the default one is preselected), or ignores it. A response swaps the screen's main.
-templ reviewForm(m store.Movement, categories []store.Category) {
-	<form hx-post={ "/movements/" + m.ID.String() + "/confirm" } hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find button" class="flex flex-wrap items-center gap-2">
-		@input.Input(input.Props{Name: "description", Value: m.Description, Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "field.description")}})
-		if m.Kind == "OUTCOME" {
-			@categorySelect(categories)
+// reviewForm confirms a movement as a transaction, with the description and, for an expense, the category of its row,
+// which point to it by form, or ignores it, each with an icon button. A response swaps the screen's main.
+templ reviewForm(m store.Movement) {
+	<form id={ reviewFormID(m) } hx-post={ "/movements/" + m.ID.String() + "/confirm" } hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find button" class="flex items-center gap-1">
+		@button.Button(button.Props{Type: button.TypeSubmit, Size: button.SizeIconSm, Attributes: templ.Attributes{"data-busy": "", "aria-label": l10n.T(ctx, "movements.confirm"), "title": l10n.T(ctx, "movements.confirm")}}) {
+			@icon.Check(icon.Props{Attributes: templ.Attributes{"aria-hidden": "true"}})
 		}
-		@button.Button(button.Props{Type: button.TypeSubmit, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "form.confirming")}}) {
-			<span>{ l10n.T(ctx, "movements.confirm") }</span>
-		}
-		@button.Button(button.Props{Variant: button.VariantGhost, Attributes: templ.Attributes{"hx-post": "/movements/" + m.ID.String() + "/ignore", "hx-target": "main", "hx-select": "main", "hx-swap": "outerHTML"}}) {
-			<span>{ l10n.T(ctx, "movements.ignore") }</span>
+		@button.Button(button.Props{Variant: button.VariantGhost, Size: button.SizeIconSm, Attributes: templ.Attributes{"hx-post": "/movements/" + m.ID.String() + "/ignore", "hx-target": "main", "hx-select": "main", "hx-swap": "outerHTML", "aria-label": l10n.T(ctx, "movements.ignore"), "title": l10n.T(ctx, "movements.ignore")}}) {
+			@icon.Ban(icon.Props{Attributes: templ.Attributes{"aria-hidden": "true"}})
 		}
 	</form>
 }
 
-// categorySelect picks the category of an expense, the default one preselected.
-templ categorySelect(categories []store.Category) {
-	@nativeselect.NativeSelect(nativeselect.Props{Name: "category_id", Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "field.category")}}) {
+func reviewFormID(m store.Movement) string { return "review-" + m.ID.String() }
+
+// categorySelect picks the category of an expense, the default one preselected, for the form formID, or the
+// enclosing one when empty.
+templ categorySelect(categories []store.Category, formID string) {
+	@nativeselect.NativeSelect(nativeselect.Props{Name: "category_id", Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "field.category"), "form": templ.KV(formID, formID != "")}, Class: "min-w-30"}) {
 		for _, category := range categories {
 			@nativeselect.Option(nativeselect.OptionProps{Value: category.ID.String(), Selected: category.IsDefault}) {
 				{ category.Name }
@@ -172,20 +201,21 @@ templ categorySelect(categories []store.Category) {
 	}
 }
 
-const selectAll = "for (const c of document.querySelectorAll('input[form=batch][name=id]')) c.checked = this.checked"
+const selectAll = "for (const c of this.form.elements) if (c.type == 'checkbox') c.checked = this.checked; " + actionbar.Sync
 
-// batchForm confirms or ignores the checked movements, which carry form="batch" from their rows. The category
-// (the default one is preselected) goes to the expenses; incomes keep none. A response swaps the screen's main.
+// batchForm is the action bar that confirms or ignores the checked movements, which carry form="batch" from their
+// rows. The category (the default one is preselected) goes to the expenses; incomes keep none. A response swaps the
+// screen's main.
 templ batchForm(categories []store.Category) {
-	<form id="batch" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find button" class="mb-2 flex flex-wrap items-center gap-2">
-		@categorySelect(categories)
+	@actionbar.Actionbar(actionbar.Props{ID: "batch", Label: l10n.T(ctx, "movements.selection"), CloseLabel: l10n.T(ctx, "movements.clear_selection"), Attributes: templ.Attributes{"hx-target": "main", "hx-select": "main", "hx-swap": "outerHTML", "hx-disable": "find button"}}) {
+		@categorySelect(categories, "")
 		@button.Button(button.Props{Type: button.TypeButton, Attributes: templ.Attributes{"hx-post": "/movements/confirm", "data-busy": l10n.T(ctx, "form.confirming")}}) {
 			<span>&gt; { l10n.T(ctx, "movements.confirm_selected") }</span>
 		}
 		@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantGhost, Attributes: templ.Attributes{"hx-post": "/movements/ignore"}}) {
 			<span>{ l10n.T(ctx, "movements.ignore_selected") }</span>
 		}
-	</form>
+	}
 }
 
 // occurrenceConfirm confirms a movement as one of the pending occurrences of its kind, equal amounts and closest dates

@@ -1,0 +1,46 @@
+package actionbar
+
+import (
+	"github.com/henriquepw/prata/server/internal/web/components/ui/icon"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/style"
+)
+
+type Props struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+	// Label names the toolbar for screen readers.
+	Label string
+	// CloseLabel names the close button, which clears the selection.
+	CloseLabel string
+}
+
+// Actionbar is a form floating at the bottom center that acts on a selection: the checkboxes that point to it by
+// form={ID}. It stays hidden until one is checked, showing their count as its value, the children as its body and
+// a close that clears them. Each checkbox calls Sync on change.
+templ Actionbar(p Props) {
+	<form
+		id={ p.ID }
+		hidden
+		role="toolbar"
+		aria-label={ p.Label }
+		class={ style.CN("fixed inset-x-4 bottom-12 z-30 mx-auto flex w-fit items-center gap-2 border border-line-strong bg-background p-1.5", p.Class) }
+		{ p.Attributes... }
+	>
+		<output class="min-w-7 bg-foreground px-2 py-1 text-center tabular-nums text-background" aria-live="polite">0</output>
+		<span class="h-5 w-px bg-line-strong" aria-hidden="true"></span>
+		<div class="flex flex-wrap items-center gap-2">
+			{ children... }
+		</div>
+		<span class="h-5 w-px bg-line-strong" aria-hidden="true"></span>
+		<button type="button" class={ style.CN(style.TextAction, "p-1") } aria-label={ p.CloseLabel } onclick={ templ.JSUnsafeFuncCall(clear) }>
+			@icon.X(icon.Props{Class: "size-4", Attributes: templ.Attributes{"aria-hidden": "true"}})
+		</button>
+	</form>
+}
+
+// Sync, the onchange of a checkbox of the bar, shows the bar while a named checkbox of its form is checked and counts
+// them. A checkbox without name, like a select all, is not counted.
+const Sync = "const f = this.form, n = [...f.elements].filter(e => e.type == 'checkbox' && e.name && e.checked).length; f.hidden = !n; f.querySelector('output').value = n"
+
+const clear = "const f = this.form; for (const e of f.elements) if (e.type == 'checkbox') e.checked = false; f.hidden = true"

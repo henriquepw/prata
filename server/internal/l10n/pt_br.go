@@ -56,6 +56,8 @@ var ptBR = map[string]string{
 	"movements.occurrence":         "ocorrência",
 	"movements.ignore":             "ignorar",
 	"movements.select_all":         "selecionar todos",
+	"movements.selection":          "seleção",
+	"movements.clear_selection":    "limpar seleção",
 	"movements.confirm_selected":   "confirmar selecionados",
 	"movements.ignore_selected":    "ignorar selecionados",
 	"movements.empty":              "nenhum movimento pendente",

@@ -1,0 +1,48 @@
+package checkbox
+
+import (
+	"github.com/henriquepw/prata/server/internal/web/components/ui/icon"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/style"
+)
+
+// Props are the checkbox's props. Class styles the wrapper; ID and Attributes land on the input.
+type Props struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+	Name       string
+	Value      string
+	Form       string
+	Checked    bool
+	Disabled   bool
+}
+
+// Checkbox is a square box with a --line-strong border that turns foreground on hover and primary on focus, and fills
+// with primary and a check mark when checked.
+templ Checkbox(p Props) {
+	<span data-slot="checkbox" class={ style.CN("relative inline-grid size-4 shrink-0 place-items-center align-middle", p.Class) }>
+		<input
+			type="checkbox"
+			if p.ID != "" {
+				id={ p.ID }
+			}
+			if p.Name != "" {
+				name={ p.Name }
+			}
+			if p.Value != "" {
+				value={ p.Value }
+			}
+			if p.Form != "" {
+				form={ p.Form }
+			}
+			checked?={ p.Checked }
+			disabled?={ p.Disabled }
+			class="peer size-4 cursor-pointer appearance-none rounded-none border border-line-strong bg-transparent transition-colors outline-none hover:border-foreground focus-visible:border-primary checked:border-primary checked:bg-primary aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50"
+			{ p.Attributes... }
+		/>
+		@icon.Check(icon.Props{
+			Class:      "pointer-events-none absolute size-3 text-primary-foreground opacity-0 peer-checked:opacity-100",
+			Attributes: templ.Attributes{"aria-hidden": "true"},
+		})
+	</span>
+}

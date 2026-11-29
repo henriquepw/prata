@@ -53,6 +53,8 @@ var en = map[string]string{
 	"movements.occurrence":         "occurrence",
 	"movements.ignore":             "ignore",
 	"movements.select_all":         "select all",
+	"movements.selection":          "selection",
+	"movements.clear_selection":    "clear selection",
 	"movements.confirm_selected":   "confirm selected",
 	"movements.ignore_selected":    "ignore selected",
 	"movements.empty":              "no pending movements",
