@@ -3,7 +3,8 @@ package panel
 // DecodeScript scrambles every [data-decode] (panel titles and KPI values) into the text it was rendered with within
 // 300ms; digits stay digits and letters stay letters. KPI values decode on load and after any htmx swap, panel titles
 // ([data-decode=title]) only on load and when a boosted navigation swaps the whole screen. Reduced motion leaves the
-// value as rendered.
+// value as rendered. Panels and KPI boxes play their entry only on load and on a whole-screen swap too: a partial swap
+// (a filter, a form) inserts them still, so the rest of the screen doesn't blink.
 templ DecodeScript() {
 	<script>
 		(() => {
@@ -22,6 +23,7 @@ templ DecodeScript() {
 		  })
 		  addEventListener('DOMContentLoaded', () => decode())
 		  addEventListener('htmx:after:swap', e => decode(e.detail.ctx?.target === document.body))
+		  addEventListener('htmx:before:swap', e => e.detail.tasks.forEach(t => t.target !== document.body && t.fragment?.querySelectorAll('.panel, .kpi').forEach(p => p.style.animation = 'none')))
 		})()
 	</script>
 }

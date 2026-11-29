@@ -12,7 +12,8 @@ import templruntime "github.com/a-h/templ/runtime"
 // DecodeScript scrambles every [data-decode] (panel titles and KPI values) into the text it was rendered with within
 // 300ms; digits stay digits and letters stay letters. KPI values decode on load and after any htmx swap, panel titles
 // ([data-decode=title]) only on load and when a boosted navigation swaps the whole screen. Reduced motion leaves the
-// value as rendered.
+// value as rendered. Panels and KPI boxes play their entry only on load and on a whole-screen swap too: a partial swap
+// (a filter, a form) inserts them still, so the rest of the screen doesn't blink.
 func DecodeScript() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -30,7 +31,7 @@ func DecodeScript() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<script>\n\t\t(() => {\n\t\t  const scramble = c => /\\d/.test(c) ? Math.random() * 10 | 0 : /\\p{L}/u.test(c) ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.random() * 26 | 0] : c\n\t\t  const decode = (screen = true) => document.querySelectorAll('[data-decode]').forEach(e => {\n\t\t    const value = e.textContent, start = performance.now()\n\t\t    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || (e.dataset.decode === 'title' && !screen)\n\t\t    e.removeAttribute('data-decode')\n\t\t    if (still) return\n\t\t    const step = now => {\n\t\t      const n = Math.floor(Math.min(1, (now - start) / 300) * value.length)\n\t\t      e.textContent = value.slice(0, n) + [...value.slice(n)].map(scramble).join('')\n\t\t      if (n < value.length) requestAnimationFrame(step)\n\t\t    }\n\t\t    requestAnimationFrame(step)\n\t\t  })\n\t\t  addEventListener('DOMContentLoaded', () => decode())\n\t\t  addEventListener('htmx:after:swap', e => decode(e.detail.ctx?.target === document.body))\n\t\t})()\n\t</script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<script>\n\t\t(() => {\n\t\t  const scramble = c => /\\d/.test(c) ? Math.random() * 10 | 0 : /\\p{L}/u.test(c) ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.random() * 26 | 0] : c\n\t\t  const decode = (screen = true) => document.querySelectorAll('[data-decode]').forEach(e => {\n\t\t    const value = e.textContent, start = performance.now()\n\t\t    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || (e.dataset.decode === 'title' && !screen)\n\t\t    e.removeAttribute('data-decode')\n\t\t    if (still) return\n\t\t    const step = now => {\n\t\t      const n = Math.floor(Math.min(1, (now - start) / 300) * value.length)\n\t\t      e.textContent = value.slice(0, n) + [...value.slice(n)].map(scramble).join('')\n\t\t      if (n < value.length) requestAnimationFrame(step)\n\t\t    }\n\t\t    requestAnimationFrame(step)\n\t\t  })\n\t\t  addEventListener('DOMContentLoaded', () => decode())\n\t\t  addEventListener('htmx:after:swap', e => decode(e.detail.ctx?.target === document.body))\n\t\t  addEventListener('htmx:before:swap', e => e.detail.tasks.forEach(t => t.target !== document.body && t.fragment?.querySelectorAll('.panel, .kpi').forEach(p => p.style.animation = 'none')))\n\t\t})()\n\t</script>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -250,7 +251,7 @@ func Kpi(label, value string) templ.Component {
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 60, Col: 86}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 62, Col: 86}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
@@ -289,7 +290,7 @@ func decoded(text, kind string) templ.Component {
 		var templ_7745c5c3_Var12 string
 		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(text)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 66, Col: 29}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 68, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 		if templ_7745c5c3_Err != nil {
@@ -302,7 +303,7 @@ func decoded(text, kind string) templ.Component {
 		var templ_7745c5c3_Var13 string
 		templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(kind).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 66, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 68, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 		if templ_7745c5c3_Err != nil {
@@ -315,7 +316,7 @@ func decoded(text, kind string) templ.Component {
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(text)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 66, Col: 90}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/ui/panel/panel.templ`, Line: 68, Col: 90}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
