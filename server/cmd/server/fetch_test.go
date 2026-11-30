@@ -105,7 +105,7 @@ func TestFetch_FirstTimeReadsFromTheStartOfTheMonthAndListsPostedMovementsForRev
 		[]map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)},
 		[]map[string]any{pluggyTransaction("t2", "POSTED", today, "Salário", 1500)},
 	)
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 
 	if response := w.fetchNow(); response.StatusCode >= 300 {
 		t.Fatalf("POST /connections/fetch = %d", response.StatusCode)
@@ -144,7 +144,7 @@ func TestFetch_PendingLinesAreNotMovements(t *testing.T) {
 		pluggyTransaction("t1", "POSTED", today, "Efetivada", -10),
 		pluggyTransaction("t2", "PENDING", today, "Em análise", -20),
 	})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 
 	if got := w.movementDescriptions(); len(got) != 1 || got[0] != "Efetivada" {
@@ -161,7 +161,7 @@ func TestFetch_CardBillPaymentIsDiscardedAndTheSignOfTheAmountTellsTheTipo(t *te
 	purchase["type"] = "CREDIT" // the sandbox sends card purchases as CREDIT with a negative amount
 	fake.serveAccounts(pluggyAccount(pluggyCardAccountID, "CREDIT", "Cartão Gold"))
 	fake.serveTransactions(pluggyCardAccountID, []map[string]any{purchase, pluggyTransaction("c2", "POSTED", today, "Estorno", 19.99), payment})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 
 	if got := w.movementDescriptions(); len(got) != 2 || got[0] != "Assinatura" || got[1] != "Estorno" {
@@ -176,7 +176,7 @@ func TestFetch_TwiceNeverDuplicatesMovements(t *testing.T) {
 	today := time.Now().Format(time.DateOnly)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 	w.fetchNow()
 
@@ -193,7 +193,7 @@ func TestFetch_CentsAreExactAndNeverGoThroughAFloat(t *testing.T) {
 		pluggyTransaction("t1", "POSTED", today, "Fração", -1.15),
 		pluggyTransaction("t2", "POSTED", today, "Grande", json.Number("90071992547409.93")),
 	})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 
 	query := "SELECT amount FROM movements ORDER BY description"
@@ -211,7 +211,7 @@ func TestFetch_CentsAreExactAndNeverGoThroughAFloat(t *testing.T) {
 func TestFetch_UpdatesTheStateAndLastUpdateOfTheConnection(t *testing.T) {
 	w, fake := connected(t)
 	fake.serveAccounts()
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.assertBody("/connections", "10/11/2026")
 
 	item := pluggyItem("Pluggy Bank", "LOGIN_ERROR", "INVALID_CREDENTIALS")
@@ -226,7 +226,7 @@ func TestFetch_LaterReadsFromAWeekBeforeTheLastFetch(t *testing.T) {
 	w, fake := connected(t)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 	w.fetchNow()
 
@@ -241,7 +241,7 @@ func TestFetch_ABrokenConnectionDoesNotStopTheOthers(t *testing.T) {
 	today := time.Now().Format(time.DateOnly)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 
 	query := `
 		INSERT INTO connections (id, user_id, account_id, item_id, institution, status, execution_status, created_at)
@@ -264,7 +264,7 @@ func TestFetch_OnlyTheUsersOwnConnectionsAndBalancesStayPut(t *testing.T) {
 	today := time.Now().Format(time.DateOnly)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 
 	mate := w.newAccountMate()
 	before := stableBody(get(w.handler, "/", w.cookie).Body.String())
@@ -290,7 +290,7 @@ func TestFetch_RemovingTheConnectionDropsTheFetchedPendingMovements(t *testing.T
 	today := time.Now().Format(time.DateOnly)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 
 	id := w.connectionID()
@@ -317,13 +317,13 @@ func TestFetch_ConnectionsScreenOffersFetchNowOnlyWithAConnection(t *testing.T) 
 		t.Errorf("screen without Conexões offers the fetch: %s", body)
 	}
 
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.assertBody("/connections", `hx-post="/connections/fetch"`, "buscar agora")
 }
 
 func TestFetch_AFailedFetchKeepsTheItemStateAndWarns(t *testing.T) {
 	w, fake := connected(t)
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	fake.serveItem(pluggyItem("Pluggy Bank", "LOGIN_ERROR", "INVALID_CREDENTIALS"))
 
 	response := w.submit(http.MethodPost, "/connections/fetch", nil)
@@ -342,7 +342,7 @@ func TestFetch_ARenamedBankAccountDoesNotBringItsMovementsBack(t *testing.T) {
 		return http.StatusOK, map[string]any{"results": []any{pluggyAccount(pluggyBankAccountID, "BANK", name)}}
 	})
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 	w.submit(http.MethodPost, "/movements/"+w.movementID("Padaria")+"/ignore", url.Values{})
 
@@ -362,7 +362,7 @@ func TestFetch_AccountMatesDoNotSeeOrReviewTheConnectionsMovements(t *testing.T)
 		pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9),
 		pluggyTransaction("t2", "POSTED", today, "Farmácia", -20),
 	})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 
 	mate := w.newAccountMate()

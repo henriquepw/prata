@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,21 +30,24 @@ func New(db *store.Store, shell layout.Func, openFinance openfinance.Config) Pag
 	return Page{db: db, shell: shell, openFinance: openFinance}
 }
 
-// connectionsView is the Connections screen: the user's Connections, the accounts to feed, whether the user has Pluggy
-// credentials, the typed form with its field errors, and the error of the last "fetch now".
+// connectionsView is the Connections screen: the user's Connections, whether the user has Pluggy credentials, and
+// the error of the last "fetch now".
 type connectionsView struct {
 	Connections    []store.Connection
-	Accounts       []store.AccountRef
 	HasCredentials bool
-	ItemID         string
-	AccountID      id.ID
-	Errors         map[string]string
 	FetchError     string
+}
+
+// connectionForm is the "new connections" sheet: the Item ids as typed, one per line, and an error message per field
+// name, "form" holding an error of the whole batch.
+type connectionForm struct {
+	ItemIDs string
+	Errors  map[string]string
 }
 
 // Connections is the Connections screen.
 func (p Page) Connections(w http.ResponseWriter, r *http.Request) {
-	p.renderConnections(w, r, http.StatusOK, connectionsView{Errors: map[string]string{}})
+	p.renderConnections(w, r, http.StatusOK, connectionsView{})
 }
 
 func (p Page) renderConnections(w http.ResponseWriter, r *http.Request, status int, view connectionsView) {
@@ -57,11 +61,6 @@ func (p Page) renderConnections(w http.ResponseWriter, r *http.Request, status i
 	var err error
 	if view.Connections, err = p.db.Connections(r.Context(), sess.UserID); err != nil {
 		session.InternalError(w, "listing connections", err)
-		return
-	}
-
-	if view.Accounts, err = p.db.UserAccounts(r.Context(), sess.UserID); err != nil {
-		session.InternalError(w, "listing accounts", err)
 		return
 	}
 
@@ -81,9 +80,19 @@ func (p Page) renderConnections(w http.ResponseWriter, r *http.Request, status i
 	session.Render(w, r, status, connectionsPage(s, view))
 }
 
-// Save registers the Pluggy Item on the account after Pluggy confirms the Item exists for the user's
-// credentials, and reloads the page, or answers 422 with the page and stores nothing when the Item is unknown or
-// unreachable or the account is not BRL.
+// NewSheet is the sheet that registers Connections in batch.
+func (p Page) NewSheet(w http.ResponseWriter, r *http.Request) {
+	if !p.openFinance.Enabled() {
+		http.NotFound(w, r)
+		return
+	}
+
+	session.Render(w, r, http.StatusOK, connectionSheet(connectionForm{}))
+}
+
+// Save registers every Item id of the sheet, one per line, on the current account after Pluggy confirms each Item
+// exists for the user's credentials, and reloads the page; it answers 422 with the sheet and stores nothing when any
+// Item is unknown or unreachable or the account is not BRL.
 func (p Page) Save(w http.ResponseWriter, r *http.Request) {
 	if !p.openFinance.Enabled() {
 		http.NotFound(w, r)
@@ -91,40 +100,54 @@ func (p Page) Save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sess := session.From(r.Context())
+	fm := connectionForm{ItemIDs: r.PostFormValue("item_ids"), Errors: map[string]string{}}
 
-	view := connectionsView{
-		ItemID:    strings.TrimSpace(r.PostFormValue("item_id")),
-		AccountID: sess.AccountID,
-		Errors:    map[string]string{},
+	itemIDs := slices.Compact(slices.Sorted(slices.Values(strings.Fields(strings.ReplaceAll(fm.ItemIDs, ",", " ")))))
+	if len(itemIDs) == 0 {
+		fm.Errors["item_ids"] = l10n.T(r.Context(), "connections.error.empty")
 	}
 
-	item, err := p.fetchItem(r, sess.UserID, view.ItemID)
-	switch {
-	case errors.Is(err, pluggy.ErrItemNotFound):
-		view.Errors["item_id"] = l10n.T(r.Context(), "connections.error.item")
-	case errors.Is(err, store.ErrNotFound), errors.Is(err, pluggy.ErrInvalidCredentials):
-		view.Errors["item_id"] = l10n.T(r.Context(), "settings.error.pluggy_rejected")
-	case err != nil:
-		slog.Warn("reading pluggy item", "error", err)
-		view.Errors["item_id"] = l10n.T(r.Context(), "settings.error.pluggy_offline")
+	items := make([]pluggy.Item, len(itemIDs))
+	var failures []string
+	for i, itemID := range itemIDs {
+		item, err := p.fetchItem(r, sess.UserID, itemID)
+		switch {
+		case errors.Is(err, pluggy.ErrItemNotFound):
+			failures = append(failures, itemID+": "+l10n.T(r.Context(), "connections.error.item"))
+		case errors.Is(err, store.ErrNotFound), errors.Is(err, pluggy.ErrInvalidCredentials):
+			fm.Errors["item_ids"] = l10n.T(r.Context(), "settings.error.pluggy_rejected")
+		case err != nil:
+			slog.Warn("reading pluggy item", "error", err)
+			failures = append(failures, itemID+": "+l10n.T(r.Context(), "settings.error.pluggy_offline"))
+		}
+
+		if fm.Errors["item_ids"] != "" {
+			break
+		}
+
+		items[i] = item
 	}
 
-	if len(view.Errors) == 0 {
-		err = p.db.AddConnection(r.Context(), sess.UserID, view.AccountID, view.ItemID, item)
+	if len(failures) > 0 && fm.Errors["item_ids"] == "" {
+		fm.Errors["item_ids"] = strings.Join(failures, " ")
+	}
+
+	for i := 0; len(fm.Errors) == 0 && i < len(itemIDs); i++ {
+		err := p.db.AddConnection(r.Context(), sess.UserID, sess.AccountID, itemIDs[i], items[i])
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			http.NotFound(w, r)
 			return
 		case errors.Is(err, store.ErrCurrency):
-			view.Errors["account_id"] = l10n.T(r.Context(), "connections.error.currency")
+			fm.Errors["form"] = l10n.T(r.Context(), "connections.error.currency")
 		case err != nil:
 			session.InternalError(w, "adding connection", err)
 			return
 		}
 	}
 
-	if len(view.Errors) > 0 {
-		p.renderConnections(w, r, http.StatusUnprocessableEntity, view)
+	if len(fm.Errors) > 0 {
+		session.Render(w, r, http.StatusUnprocessableEntity, connectionSheet(fm))
 		return
 	}
 
@@ -181,7 +204,7 @@ func (p Page) Fetch(w http.ResponseWriter, r *http.Request) {
 	fetcher := openfinance.Fetcher{DB: p.db, Config: p.openFinance}
 	if err := fetcher.Fetch(r.Context(), session.From(r.Context()).UserID, time.Now().In(session.Location(r))); err != nil {
 		slog.Warn("fetching connections", "error", err)
-		p.renderConnections(w, r, http.StatusBadGateway, connectionsView{Errors: map[string]string{}, FetchError: l10n.T(r.Context(), "connections.error.fetch")})
+		p.renderConnections(w, r, http.StatusBadGateway, connectionsView{FetchError: l10n.T(r.Context(), "connections.error.fetch")})
 		return
 	}
 

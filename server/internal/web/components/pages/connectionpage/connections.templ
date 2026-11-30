@@ -11,55 +11,51 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/components/ui/confirm"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/empty"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/formfield"
-	"github.com/henriquepw/prata/server/internal/web/components/ui/input"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/panel"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/sheet"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/style"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/textarea"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 )
 
-// connectionsPage is the Connections screen: the form that registers an Item over the list of Connections.
+// connectionsPage is the Connections screen: the list of Connections, whose head opens the sheet that registers them.
 templ connectionsPage(s layout.Props, view connectionsView) {
 	@layout.Layout(s) {
-		<div class="flex flex-col gap-5">
-			@connectionFormPanel(view)
-			@connectionsPanel(view, s.Now.Location())
-		</div>
+		@connectionsPanel(view, s.Now.Location())
 	}
 }
 
-// connectionFormPanel registers a Connection by the Item id, onto a BRL account; without Pluggy credentials it sends
-// the user to Settings. A response, a 422 included, swaps the screen's main.
-templ connectionFormPanel(view connectionsView) {
-	@panel.Panel(l10n.T(ctx, "connections.add"), "", nil) {
-		if !view.HasCredentials {
-			<p class="text-muted-foreground">
-				{ l10n.T(ctx, "connections.no_credentials") }
-				<button type="button" class={ style.TextAction } hx-get="/settings" hx-target="#sheet">{ "[" + l10n.T(ctx, "nav.settings") + "]" }</button>
-			</p>
-		} else {
-			<form hx-post="/connections" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find [type=submit]" class="flex flex-wrap items-end gap-4 justify-end">
-				@formfield.Hint("item_id", l10n.T(ctx, "connections.item_id"), l10n.T(ctx, "connections.item_id_hint"), view.Errors["item_id"]) {
-					@input.Input(input.Props{ID: "item_id", Name: "item_id", Value: view.ItemID, Required: true, Attributes: formfield.AriaInvalid(view.Errors["item_id"], templ.Attributes{"autocomplete": "off", "spellcheck": "false"})})
-				}
-				@button.Button(button.Props{Type: button.TypeSubmit, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "connections.adding")}}) {
-					<span>&gt; { l10n.T(ctx, "connections.add_submit") }</span>
+// connectionActions is the panel head: "fetch now" once there is a Connection to fetch, whose failure, answered with
+// the page, swaps the screen's main; and "+ nova [n]" once there are Pluggy credentials.
+templ connectionActions(view connectionsView) {
+	<div class="flex gap-2">
+		if len(view.Connections) > 0 {
+			<form hx-post="/connections/fetch" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find button">
+				@button.Button(button.Props{Type: button.TypeSubmit, Size: button.SizeSm, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "connections.fetching")}}) {
+					<span>{ l10n.T(ctx, "connections.fetch") }</span>
 				}
 			</form>
 		}
-	}
+		if view.HasCredentials {
+			@sheet.NewAction("/connections/new")
+		}
+	</div>
 }
 
-// fetchAction is the "fetch now" button of the panel head, shown once there is a Connection to fetch. A failure,
-// answered with the page, swaps the screen's main.
-templ fetchAction(show bool) {
-	if show {
-		<form hx-post="/connections/fetch" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disable="find button">
-			@button.Button(button.Props{Type: button.TypeSubmit, Size: button.SizeSm, Attributes: templ.Attributes{"data-busy": l10n.T(ctx, "connections.fetching")}}) {
-				<span>{ l10n.T(ctx, "connections.fetch") }</span>
-			}
-		</form>
+// connectionSheet registers Connections in batch on the current BRL account: one Item id per line.
+templ connectionSheet(form connectionForm) {
+	@sheet.Form(sheet.Props{
+		Title:  l10n.T(ctx, "connections.add"),
+		Action: "/connections",
+		Error:  form.Errors["form"],
+		Submit: l10n.T(ctx, "connections.add_submit"),
+		Busy:   l10n.T(ctx, "connections.adding"),
+	}) {
+		@formfield.Hint("item_ids", l10n.T(ctx, "connections.item_ids"), l10n.T(ctx, "connections.item_ids_hint"), form.Errors["item_ids"]) {
+			@textarea.Textarea(textarea.Props{ID: "item_ids", Name: "item_ids", Value: form.ItemIDs, Rows: 6, Attributes: formfield.AriaInvalid(form.Errors["item_ids"], templ.Attributes{"required": true, "autofocus": true, "autocomplete": "off", "spellcheck": "false"})})
+		}
 	}
 }
 
@@ -77,9 +73,15 @@ templ connectionState(c store.Connection) {
 }
 
 // connectionsPanel lists the Connections, each with its state and its remove button, under the error of the last
-// "fetch now".
+// "fetch now"; without Pluggy credentials it sends the user to Settings.
 templ connectionsPanel(view connectionsView, loc *time.Location) {
-	@panel.Panel(l10n.T(ctx, "nav.connections"), "", fetchAction(len(view.Connections) > 0)) {
+	@panel.Panel(l10n.T(ctx, "nav.connections"), "", connectionActions(view)) {
+		if !view.HasCredentials {
+			<p class="text-muted-foreground">
+				{ l10n.T(ctx, "connections.no_credentials") }
+				<button type="button" class={ style.TextAction } hx-get="/settings" hx-target="#sheet">{ "[" + l10n.T(ctx, "nav.settings") + "]" }</button>
+			</p>
+		}
 		if view.FetchError != "" {
 			<p role="alert" class="text-destructive">! { view.FetchError }</p>
 		}

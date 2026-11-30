@@ -20,7 +20,7 @@ func fetchedPadaria(t *testing.T) (*webClient, *fakePluggy) {
 		pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9),
 		pluggyTransaction("t2", "POSTED", today, "Salário", 1500),
 	})
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 	w.fetchNow()
 	w.newOps()
 

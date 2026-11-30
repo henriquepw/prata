@@ -51,11 +51,11 @@ func (w *webClient) withCredentials() {
 	w.mustSubmit(http.MethodPost, "/settings", withPluggy(settingsForm("DD/MM/YYYY", "1.234,56"), pluggyClientID, pluggyClientSecret))
 }
 
-// connect registers the item on the account, as the Connections form does.
-func (w *webClient) connect(itemID, accountID string) bool {
+// connect registers the items, one per line, on the current account, as the Connections sheet does.
+func (w *webClient) connect(itemIDs string) bool {
 	w.t.Helper()
 
-	return w.submit(http.MethodPost, "/connections", url.Values{"item_id": {itemID}, "account_id": {accountID}}).Header().Get("HX-Refresh") == "true"
+	return w.submit(http.MethodPost, "/connections", url.Values{"item_ids": {itemIDs}}).Header().Get("HX-Refresh") == "true"
 }
 
 func (w *webClient) connectionRows() int {
@@ -103,7 +103,7 @@ func TestConnections_RegisteredByItemIDAndListedWithInstitutionAndLastUpdate(t *
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
 
-	if !w.connect(pluggyItemID, w.accountID()) {
+	if !w.connect(pluggyItemID) {
 		t.Fatal("POST /connections did not succeed")
 	}
 
@@ -120,7 +120,7 @@ func TestConnections_WithoutCredentialsTheScreenLeadsToSettings(t *testing.T) {
 	body := get(w.handler, "/connections", w.cookie).Body.String()
 	assertContains(t, body, `hx-get="/settings"`, "credenciais da Pluggy")
 
-	if strings.Contains(body, `name="item_id"`) {
+	if strings.Contains(body, `hx-get="/connections/new"`) {
 		t.Errorf("screen without credentials shows the form: %s", body)
 	}
 }
@@ -131,7 +131,7 @@ func TestConnections_UnknownItemShowsTheErrorAndSavesNothing(t *testing.T) {
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
 
-	response := w.submit(http.MethodPost, "/connections", url.Values{"item_id": {"00000000-0000-0000-0000-000000000000"}, "account_id": {w.accountID()}})
+	response := w.submit(http.MethodPost, "/connections", url.Values{"item_ids": {"00000000-0000-0000-0000-000000000000"}})
 	if body := response.Body.String(); response.Code != http.StatusUnprocessableEntity || !strings.Contains(body, "A Pluggy não achou esse Item ID.") || !strings.Contains(body, `aria-invalid="true"`) {
 		t.Errorf("POST /connections with an unknown item = %d, want %d with the error: %s", response.Code, http.StatusUnprocessableEntity, body)
 	}
@@ -141,16 +141,18 @@ func TestConnections_UnknownItemShowsTheErrorAndSavesNothing(t *testing.T) {
 	}
 }
 
-func TestConnections_OnlyBRLAccountsAreOffered(t *testing.T) {
+func TestConnections_OnlyBRLAccountsAcceptConnections(t *testing.T) {
 	fake := newFakePluggy(t)
 	fake.serveItem(pluggyItem("Pluggy Bank", "UPDATED", "SUCCESS"))
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
-	usd := w.addAccount("Viagem", "USD")
 
-	assertContains(t, get(w.handler, "/connections", w.cookie).Body.String(), "disabled", "Viagem (USD): só BRL")
+	query := "UPDATE accounts SET currency = 'USD' WHERE id = ?"
+	if _, err := w.db.ExecContext(context.Background(), query, w.accountID()); err != nil {
+		t.Fatal(err)
+	}
 
-	response := w.submit(http.MethodPost, "/connections", url.Values{"item_id": {pluggyItemID}, "account_id": {usd}})
+	response := w.submit(http.MethodPost, "/connections", url.Values{"item_ids": {pluggyItemID}})
 	if body := response.Body.String(); response.Code != http.StatusUnprocessableEntity || !strings.Contains(body, "Só contas em BRL aceitam conexões.") {
 		t.Errorf("POST /connections on a USD account = %d, want %d with the error: %s", response.Code, http.StatusUnprocessableEntity, body)
 	}
@@ -172,7 +174,7 @@ func TestConnections_ErrorStateAsksToReconnect(t *testing.T) {
 			fake.serveItem(item)
 			w := newWebClientWith(t, fake.config())
 			w.withCredentials()
-			w.connect(pluggyItemID, w.accountID())
+			w.connect(pluggyItemID)
 
 			w.assertBody("/connections", "reconecte em meu.pluggy.ai")
 		})
@@ -182,7 +184,7 @@ func TestConnections_ErrorStateAsksToReconnect(t *testing.T) {
 	fake.serveItem(pluggyItem("Banco A", "OUTDATED", "SITE_NOT_AVAILABLE"))
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 
 	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "reconecte") {
 		t.Errorf("a transient failure asks to reconnect: %s", body)
@@ -194,7 +196,7 @@ func TestConnections_AreOnlyTheirOwnersEvenInTheSameAccount(t *testing.T) {
 	fake.serveItem(pluggyItem("Pluggy Bank", "UPDATED", "SUCCESS"))
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
-	w.connect(pluggyItemID, w.accountID())
+	w.connect(pluggyItemID)
 
 	mate := w.newAccountMate()
 	if body := get(mate.handler, "/connections", mate.cookie).Body.String(); strings.Contains(body, "Pluggy Bank") {
@@ -218,7 +220,7 @@ func TestConnections_RemovedWithoutCallingPluggyDroppingOnlyPendingMovements(t *
 	w := newWebClientWith(t, fake.config())
 	w.withCredentials()
 	account := w.accountID()
-	w.connect(pluggyItemID, account)
+	w.connect(pluggyItemID)
 
 	id := w.connectionID()
 
@@ -255,5 +257,32 @@ func TestConnections_RemovedWithoutCallingPluggyDroppingOnlyPendingMovements(t *
 
 	if got := strings.Join(statuses, ","); got != "CONFIRMED,IGNORED" {
 		t.Errorf("movements left = %s, want CONFIRMED,IGNORED", got)
+	}
+}
+
+func TestConnections_BatchSavesNothingWhenAnyItemIsUnknown(t *testing.T) {
+	fake := newFakePluggy(t)
+	fake.serveItem(pluggyItem("Pluggy Bank", "UPDATED", "SUCCESS"))
+	w := newWebClientWith(t, fake.config())
+	w.withCredentials()
+
+	assertContains(t, get(w.handler, "/connections/new", w.cookie).Body.String(), `name="item_ids"`)
+
+	unknown := "00000000-0000-0000-0000-000000000000"
+	response := w.submit(http.MethodPost, "/connections", url.Values{"item_ids": {pluggyItemID + "\n" + unknown}})
+	if body := response.Body.String(); response.Code != http.StatusUnprocessableEntity || !strings.Contains(body, unknown+": A Pluggy não achou esse Item ID.") {
+		t.Errorf("POST /connections with an unknown item in the batch = %d, want %d naming it: %s", response.Code, http.StatusUnprocessableEntity, body)
+	}
+
+	if n := w.connectionRows(); n != 0 {
+		t.Errorf("connections = %d, want none saved", n)
+	}
+
+	if !w.connect(pluggyItemID + "\n" + pluggyItemID) {
+		t.Fatal("POST /connections with a repeated item did not succeed")
+	}
+
+	if n := w.connectionRows(); n != 1 {
+		t.Errorf("connections = %d, want the repeated item saved once", n)
 	}
 }
