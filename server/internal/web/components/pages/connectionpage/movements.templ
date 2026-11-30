@@ -1,4 +1,4 @@
-package movementpage
+package connectionpage
 
 import (
 	"cmp"
@@ -23,19 +23,6 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 )
 
-// movementsPage is the review screen: the list of pending movements, whose header opens the "Importar arquivo" dialog.
-templ movementsPage(s layout.Props, view movementsView) {
-	@layout.Layout(s) {
-		<div class="flex flex-col gap-5 pb-12">
-			@movementsPanel(view)
-			if len(view.Movements) > 0 {
-				@batchForm(view.Categories)
-			}
-		</div>
-		@importDialog(view)
-	}
-}
-
 // importAction is the movements panel's button that opens the import dialog.
 templ importAction() {
 	@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantOutline, Size: button.SizeSm, Attributes: templ.Attributes{"onclick": templ.JSUnsafeFuncCall(openImport)}}) {
@@ -48,7 +35,7 @@ const openImport = "document.getElementById('import-dialog').showModal()"
 // importDialog is the centered dialog with the form that sends one file to the session's account: a drop zone to
 // click or drop the file on, and the submit button, at the right, once there is a file. A response, a 422 included,
 // swaps the screen's main, which closes the dialog; data-open reopens it with the error of a refused file.
-templ importDialog(view movementsView) {
+templ importDialog(view connectionsView) {
 	<dialog id="import-dialog" aria-label={ l10n.T(ctx, "movements.import") } data-open?={ view.Error != "" } class="m-auto w-full max-w-xl overflow-visible bg-transparent p-4 text-foreground backdrop:bg-(--scrim) backdrop:backdrop-blur-xs">
 		<div class={ panel.Box, "bg-background" }>
 			<header class={ panel.Head }>
@@ -98,7 +85,7 @@ const confirmCurrency = "const f = document.getElementById('import-form'); f.ele
 
 // movementsPanel lists the pending movements, under the summary of the last import, with the import button in its
 // header.
-templ movementsPanel(view movementsView) {
+templ movementsPanel(view connectionsView) {
 	@panel.Panel(l10n.T(ctx, "nav.movements"), "", importAction()) {
 		if view.Summary != "" {
 			<p role="status" class="mb-5 text-xs text-muted-foreground">{ view.Summary }</p>

@@ -111,7 +111,7 @@ func TestFetch_FirstTimeReadsFromTheStartOfTheMonthAndListsPostedMovementsForRev
 		t.Fatalf("POST /connections/fetch = %d", response.StatusCode)
 	}
 
-	w.assertBody("/movements", "Padaria", "−R$ 45,90", "Salário", "R$ 1.500,00", "Conta Corrente", "Pluggy Bank")
+	w.assertBody("/connections", "Padaria", "−R$ 45,90", "Salário", "R$ 1.500,00", "Conta Corrente", "Pluggy Bank")
 
 	if got := fake.dateFroms(); len(got) != 2 || got[0] != monthStart(time.Now()) {
 		t.Errorf("dateFrom of the requests = %v, want the start of the month %s on every page", got, monthStart(time.Now()))
@@ -168,7 +168,7 @@ func TestFetch_CardBillPaymentIsDiscardedAndTheSignOfTheAmountTellsTheTipo(t *te
 		t.Errorf("movements = %v, want Assinatura and Estorno without the bill payment", got)
 	}
 
-	w.assertBody("/movements", "−R$ 89,90", "R$ 19,99", "Cartão Gold")
+	w.assertBody("/connections", "−R$ 89,90", "R$ 19,99", "Cartão Gold")
 }
 
 func TestFetch_TwiceNeverDuplicatesMovements(t *testing.T) {
@@ -366,7 +366,7 @@ func TestFetch_AccountMatesDoNotSeeOrReviewTheConnectionsMovements(t *testing.T)
 	w.fetchNow()
 
 	mate := w.newAccountMate()
-	if body := get(mate.handler, "/movements", mate.cookie).Body.String(); strings.Contains(body, "Padaria") {
+	if body := get(mate.handler, "/connections", mate.cookie).Body.String(); strings.Contains(body, "Padaria") {
 		t.Errorf("mate sees the connection's movements: %s", body)
 	}
 
@@ -375,5 +375,5 @@ func TestFetch_AccountMatesDoNotSeeOrReviewTheConnectionsMovements(t *testing.T)
 	mate.submit(http.MethodPost, "/movements/confirm", url.Values{"id": {w.movementID("Padaria")}})
 	mate.submit(http.MethodPost, "/movements/ignore", url.Values{"id": {w.movementID("Farmácia")}})
 
-	w.assertBody("/movements", "Padaria", "Farmácia")
+	w.assertBody("/connections", "Padaria", "Farmácia")
 }

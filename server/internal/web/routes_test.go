@@ -49,7 +49,7 @@ func idIn(t *testing.T, body, prefix string) string {
 }
 
 // authenticatedPages are the routes that need a session.
-var authenticatedPages = []string{"/", "/welcome", "/categories", "/tags", "/transactions", "/recurrences", "/movements", "/connections", "/devices", "/settings"}
+var authenticatedPages = []string{"/", "/welcome", "/categories", "/tags", "/transactions", "/recurrences", "/connections", "/devices", "/settings"}
 
 func TestAuthenticatedRoutesRedirectWithoutSession(t *testing.T) {
 	routes, _ := signedIn(t)
@@ -114,7 +114,7 @@ func TestLoginRejectsBadCredentials(t *testing.T) {
 func TestPages(t *testing.T) {
 	routes, cookie := signedInWith(t, openfinance.Config{Key: "key"})
 
-	for _, target := range []string{"/", "/welcome", "/categories", "/tags", "/recurrences", "/movements", "/connections", "/devices"} {
+	for _, target := range []string{"/", "/welcome", "/categories", "/tags", "/recurrences", "/connections", "/devices"} {
 		t.Run(target, func(t *testing.T) {
 			rec := do(routes, cookie, http.MethodGet, target, false, nil)
 			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<html") {
@@ -145,10 +145,12 @@ func TestWelcomeRejectsAnInvalidMode(t *testing.T) {
 func TestOpenFinanceRoutesAreHiddenWhenOff(t *testing.T) {
 	routes, cookie := signedIn(t)
 
-	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		if rec := do(routes, cookie, method, "/connections", false, nil); rec.Code != http.StatusNotFound {
-			t.Errorf("%s: status %d", method, rec.Code)
-		}
+	if rec := do(routes, cookie, http.MethodGet, "/connections/new", false, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("GET /connections/new: status %d", rec.Code)
+	}
+
+	if rec := do(routes, cookie, http.MethodPost, "/connections", false, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("POST /connections: status %d", rec.Code)
 	}
 }
 

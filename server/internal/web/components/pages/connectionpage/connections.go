@@ -1,4 +1,5 @@
-// Package connectionpage is the Connections screen: the Pluggy Items feeding the user's accounts.
+// Package connectionpage is the Connections screen: the Pluggy Items feeding the user's accounts and the review of
+// the pending movements they fetch or a file import brings.
 package connectionpage
 
 import (
@@ -30,12 +31,19 @@ func New(db *store.Store, shell layout.Func, openFinance openfinance.Config) Pag
 	return Page{db: db, shell: shell, openFinance: openFinance}
 }
 
-// connectionsView is the Connections screen: the user's Connections, whether the user has Pluggy credentials, and
-// the error of the last "fetch now".
+// connectionsView is the Connections screen: with Open Finance on, the user's Connections, whether the user has Pluggy
+// credentials and the error of the last "fetch now"; then the pending movements and, after an import, its summary or
+// the reason it was refused.
 type connectionsView struct {
+	OpenFinance    bool
 	Connections    []store.Connection
 	HasCredentials bool
 	FetchError     string
+	Categories     []store.Category
+	Movements      []store.Movement
+	Occurrences    []layout.Occurrence
+	Summary        string
+	Error          string
 }
 
 // connectionForm is the "new connections" sheet: the Item ids as typed, one per line, and an error message per field
@@ -47,30 +55,32 @@ type connectionForm struct {
 
 // Connections is the Connections screen.
 func (p Page) Connections(w http.ResponseWriter, r *http.Request) {
-	p.renderConnections(w, r, http.StatusOK, connectionsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
-func (p Page) renderConnections(w http.ResponseWriter, r *http.Request, status int, view connectionsView) {
-	if !p.openFinance.Enabled() {
-		http.NotFound(w, r)
-		return
-	}
-
+func (p Page) render(w http.ResponseWriter, r *http.Request, status int, view connectionsView) {
 	sess := session.From(r.Context())
 
+	view.OpenFinance = p.openFinance.Enabled()
+	if view.OpenFinance && !p.readConnections(w, r, &view) {
+		return
+	}
+
 	var err error
-	if view.Connections, err = p.db.Connections(r.Context(), sess.UserID); err != nil {
-		session.InternalError(w, "listing connections", err)
+	if view.Categories, err = p.db.Categories(r.Context(), sess.AccountID); err != nil {
+		session.InternalError(w, "listing categories", err)
 		return
 	}
 
-	_, err = p.db.PluggyCredentials(r.Context(), p.openFinance.Key, sess.UserID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		session.InternalError(w, "reading pluggy credentials", err)
+	if view.Movements, err = p.db.PendingMovements(r.Context(), sess); err != nil {
+		session.InternalError(w, "listing movements", err)
 		return
 	}
 
-	view.HasCredentials = err == nil
+	if view.Occurrences, err = p.pendingThisMonth(r); err != nil {
+		session.InternalError(w, "listing pending occurrences", err)
+		return
+	}
 
 	s, ok := p.shell(w, r, "nav.connections")
 	if !ok {
@@ -78,6 +88,28 @@ func (p Page) renderConnections(w http.ResponseWriter, r *http.Request, status i
 	}
 
 	session.Render(w, r, status, connectionsPage(s, view))
+}
+
+// readConnections fills the view's Connections and whether the user has Pluggy credentials, or answers 500 and
+// reports it did not.
+func (p Page) readConnections(w http.ResponseWriter, r *http.Request, view *connectionsView) bool {
+	userID := session.From(r.Context()).UserID
+
+	var err error
+	if view.Connections, err = p.db.Connections(r.Context(), userID); err != nil {
+		session.InternalError(w, "listing connections", err)
+		return false
+	}
+
+	_, err = p.db.PluggyCredentials(r.Context(), p.openFinance.Key, userID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		session.InternalError(w, "reading pluggy credentials", err)
+		return false
+	}
+
+	view.HasCredentials = err == nil
+
+	return true
 }
 
 // NewSheet is the sheet that registers Connections in batch.
@@ -204,7 +236,7 @@ func (p Page) Fetch(w http.ResponseWriter, r *http.Request) {
 	fetcher := openfinance.Fetcher{DB: p.db, Config: p.openFinance}
 	if err := fetcher.Fetch(r.Context(), session.From(r.Context()).UserID, time.Now().In(session.Location(r))); err != nil {
 		slog.Warn("fetching connections", "error", err)
-		p.renderConnections(w, r, http.StatusBadGateway, connectionsView{FetchError: l10n.T(r.Context(), "connections.error.fetch")})
+		p.render(w, r, http.StatusBadGateway, connectionsView{FetchError: l10n.T(r.Context(), "connections.error.fetch")})
 		return
 	}
 

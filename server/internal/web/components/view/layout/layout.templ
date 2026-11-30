@@ -2,7 +2,6 @@ package layout
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,8 +55,6 @@ type Props struct {
 	Now     time.Time
 	Balance Balance
 	Flash   string
-	// Connections turns the Connections screen on, with Open Finance.
-	Connections bool
 }
 
 // nav is the rail, in the order of the number shortcuts. Label is the i18n key of the screen's name, which is also
@@ -65,24 +62,13 @@ type Props struct {
 var nav = []navItem{
 	{"/", "nav.month", "/transactions/new", "launcher.new_transaction"},
 	{"/recurrences", "nav.recurrences", "/recurrences/new", "launcher.new_recurrence"},
-	{"/movements", "nav.movements", "", ""},
+	{"/connections", "nav.connections", "", ""},
 	{"/categories", "nav.categories", "/categories/new", "launcher.new_category"},
 	{"/tags", "nav.tags", "/tags/new", "launcher.new_tag"},
 	{"/devices", "nav.devices", "", ""},
 }
 
 type navItem struct{ Href, Label, NewURL, NewLabel string }
-
-// nav is the rail of this page: the screens, with Connections after Movements when the instance has Open Finance on.
-func (s Props) Nav() []navItem {
-	if !s.Connections {
-		return nav
-	}
-
-	i := slices.IndexFunc(nav, func(item navItem) bool { return item.Href == "/movements" }) + 1
-
-	return slices.Insert(slices.Clone(nav), i, navItem{"/connections", "nav.connections", "", ""})
-}
 
 // newURL is the URL of the current screen's "novo" sheet, empty where there is none.
 func (s Props) newURL() string {
@@ -129,6 +115,7 @@ templ HeadScript() {
 		    tick()
 		    const sheet = document.getElementById('sheet')
 		    if (sheet?.childElementCount && !sheet.open) sheet.showModal()
+		    document.querySelectorAll('dialog[data-open]:not([open])').forEach(d => d.showModal())
 		  })
 		  const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 		  const options = () => [...document.querySelectorAll('#launcher [role=option]:not([hidden])')]
@@ -239,7 +226,7 @@ templ Layout(s Props) {
 				</header>
 				@BalanceLine(s.Balance, false)
 				<nav class="hidden gap-2 overflow-x-auto border-b border-line px-4 text-xs whitespace-nowrap [scrollbar-width:none] @max-2xl/console:flex" aria-label={ l10n.T(ctx, "nav.label") }>
-					for i, item := range s.Nav() {
+					for i, item := range nav {
 						<a
 							href={ templ.SafeURL(item.Href) }
 							if item.Href == s.Path {
@@ -251,7 +238,7 @@ templ Layout(s Props) {
 				</nav>
 				<div class="flex min-h-0 flex-1">
 					<nav class="flex w-46 flex-none flex-col border-r border-line-soft py-5 @max-2xl/console:hidden" aria-label={ l10n.T(ctx, "nav.label") }>
-						for i, item := range s.Nav() {
+						for i, item := range nav {
 							<a
 								href={ templ.SafeURL(item.Href) }
 								data-key={ strconv.Itoa(i + 1) }
@@ -268,7 +255,7 @@ templ Layout(s Props) {
 				</div>
 				<footer class="flex items-center overflow-hidden border-t border-line-soft px-4 py-2 text-2xs whitespace-nowrap text-muted-foreground uppercase tracking-wider @max-2xl/console:hidden [&_kbd]:text-primary">
 					<div class="keys">
-						<span><kbd>{ fmt.Sprintf("1-%d", len(s.Nav())) }</kbd> { l10n.T(ctx, "keybar.navigate") }</span>
+						<span><kbd>{ fmt.Sprintf("1-%d", len(nav)) }</kbd> { l10n.T(ctx, "keybar.navigate") }</span>
 						if url := s.newURL(); url != "" {
 							<span><button type="button" data-key="n" hx-get={ url } hx-target="#sheet" class="uppercase"><kbd>n</kbd> { l10n.T(ctx, "keybar.new") }</button></span>
 						}
@@ -287,7 +274,7 @@ templ Layout(s Props) {
 				</footer>
 			</div>
 		</div>
-		@launcher(s.Nav())
+		@launcher(nav)
 		@sheet.Dialog(s.Title)
 	}
 }

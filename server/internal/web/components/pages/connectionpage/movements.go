@@ -1,5 +1,4 @@
-// Package movementpage is the Movements screen: the import of a file and the review of its pending movements.
-package movementpage
+package connectionpage
 
 import (
 	"cmp"
@@ -23,29 +22,8 @@ import (
 	"github.com/henriquepw/prata/server/pkg/importfile"
 )
 
-// Page is the movements' handlers.
-type Page struct {
-	db    *store.Store
-	shell layout.Func
-}
-
-// New returns the movements page over db; shell reads the console chrome of an authenticated page, as web's shell does.
-func New(db *store.Store, shell layout.Func) Page {
-	return Page{db: db, shell: shell}
-}
-
 // maxImport is the size limit of an imported file.
 const maxImport = 1 << 20
-
-// movementsView is the review screen: the pending movements and, after an import, its summary or the reason it was
-// refused.
-type movementsView struct {
-	Categories  []store.Category
-	Movements   []store.Movement
-	Occurrences []layout.Occurrence
-	Summary     string
-	Error       string
-}
 
 // currencyView is the dialog that asks whether to import a file whose currency differs from the Conta's.
 type currencyView struct {
@@ -53,17 +31,12 @@ type currencyView struct {
 	AccountCurrency string
 }
 
-// Movements is the review screen.
-func (p Page) Movements(w http.ResponseWriter, r *http.Request) {
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
-}
-
 // Import reads the uploaded file into pending movements of the session's account, all or none, and answers
 // the screen with the summary, or 422 with the reason and nothing stored.
 func (p Page) Import(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxImport+1<<16)
 
-	var view movementsView
+	var view connectionsView
 	statements, err := readImportFile(r)
 	if err != nil {
 		view.Error = l10n.T(r.Context(), "movements.error.file")
@@ -92,7 +65,7 @@ func (p Page) Import(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusUnprocessableEntity
 	}
 
-	p.renderMovements(w, r, status, view)
+	p.render(w, r, status, view)
 }
 
 // askCurrency answers, and reports it did, with the confirmation dialog swapped into #sheet when a statement
@@ -133,33 +106,6 @@ func readImportFile(r *http.Request) ([]importfile.Statement, error) {
 	return importfile.Parse(content)
 }
 
-func (p Page) renderMovements(w http.ResponseWriter, r *http.Request, status int, view movementsView) {
-	sess := session.From(r.Context())
-
-	var err error
-	if view.Categories, err = p.db.Categories(r.Context(), sess.AccountID); err != nil {
-		session.InternalError(w, "listing categories", err)
-		return
-	}
-
-	if view.Movements, err = p.db.PendingMovements(r.Context(), sess); err != nil {
-		session.InternalError(w, "listing movements", err)
-		return
-	}
-
-	if view.Occurrences, err = p.pendingThisMonth(r); err != nil {
-		session.InternalError(w, "listing pending occurrences", err)
-		return
-	}
-
-	s, ok := p.shell(w, r, "nav.movements")
-	if !ok {
-		return
-	}
-
-	session.Render(w, r, status, movementsPage(s, view))
-}
-
 // movementDate writes a movement's date, as the file has it, in the date format.
 func movementDate(ctx context.Context, stored string) string {
 	date, err := time.Parse(time.DateOnly, stored)
@@ -191,7 +137,7 @@ func (p Page) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
 // formCategory is the category_id of the form, empty or one of the account's live categories; any other answers 422.
@@ -217,7 +163,7 @@ func (p Page) Ignore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
 // ConfirmAll makes every pending movement among the selected ids a transaction with the bank's description
@@ -240,7 +186,7 @@ func (p Page) ConfirmAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
 // IgnoreAll drops every pending movement among the selected ids from review for good, then answers the screen.
@@ -252,7 +198,7 @@ func (p Page) IgnoreAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
 // pendingThisMonth are the account's pending occurrences up to the end of the current month, the ones the ticker counts.
@@ -324,7 +270,7 @@ func (p Page) ConfirmAsOccurrence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.renderMovements(w, r, http.StatusOK, movementsView{})
+	p.render(w, r, http.StatusOK, connectionsView{})
 }
 
 // postedIDs are the ids the form checked.

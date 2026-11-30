@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/henriquepw/prata/server/internal/l10n"
-	"github.com/henriquepw/prata/server/pkg/pluggy"
 	"github.com/henriquepw/prata/server/internal/store"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/badge"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/button"
@@ -18,12 +17,23 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/components/ui/textarea"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/prefs"
+	"github.com/henriquepw/prata/server/pkg/pluggy"
 )
 
-// connectionsPage is the Connections screen: the list of Connections, whose head opens the sheet that registers them.
+// connectionsPage is the Connections screen: with Open Finance on, the list of Connections, whose head opens the sheet
+// that registers them; then the pending movements they fetched or a file brought, whose head opens the import dialog.
 templ connectionsPage(s layout.Props, view connectionsView) {
 	@layout.Layout(s) {
-		@connectionsPanel(view, s.Now.Location())
+		<div class="flex flex-col gap-5 pb-12">
+			if view.OpenFinance {
+				@connectionsPanel(view, s.Now.Location())
+			}
+			@movementsPanel(view)
+			if len(view.Movements) > 0 {
+				@batchForm(view.Categories)
+			}
+		</div>
+		@importDialog(view)
 	}
 }
 

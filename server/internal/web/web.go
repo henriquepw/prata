@@ -19,7 +19,6 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/components/pages/connectionpage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/devicepage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/homepage"
-	"github.com/henriquepw/prata/server/internal/web/components/pages/movementpage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/recurrencepage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/settingpage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/tagpage"
@@ -48,7 +47,6 @@ type handler struct {
 	tags            tagpage.Page
 	transactions    transactionpage.Page
 	recurrences     recurrencepage.Page
-	movements       movementpage.Page
 	welcome         welcomepage.Page
 	connections     connectionpage.Page
 	devices         devicepage.Page
@@ -64,7 +62,6 @@ func New(db *store.Store, isSignupAllowed bool, openFinance openfinance.Config) 
 	h.tags = tagpage.New(db, h.shell)
 	h.transactions = transactionpage.New(db)
 	h.recurrences = recurrencepage.New(db, h.shell, h.home)
-	h.movements = movementpage.New(db, h.shell)
 	h.welcome = welcomepage.New(db)
 	h.connections = connectionpage.New(db, h.shell, openFinance)
 	h.devices = devicepage.New(db, h.shell)
@@ -113,13 +110,12 @@ func New(db *store.Store, isSignupAllowed bool, openFinance openfinance.Config) 
 	mux.Handle("POST /tags", h.requireSession(h.tags.Save))
 	mux.Handle("POST /tags/{id}", h.requireSession(h.tags.Save))
 	mux.Handle("DELETE /tags/{id}", h.requireSession(h.tags.Delete))
-	mux.Handle("GET /movements", h.requireSession(h.movements.Movements))
-	mux.Handle("POST /movements/import", h.requireSession(h.movements.Import))
-	mux.Handle("POST /movements/confirm", h.requireSession(h.movements.ConfirmAll))
-	mux.Handle("POST /movements/ignore", h.requireSession(h.movements.IgnoreAll))
-	mux.Handle("POST /movements/{id}/confirm", h.requireSession(h.movements.Confirm))
-	mux.Handle("POST /movements/{id}/occurrence", h.requireSession(h.movements.ConfirmAsOccurrence))
-	mux.Handle("POST /movements/{id}/ignore", h.requireSession(h.movements.Ignore))
+	mux.Handle("POST /movements/import", h.requireSession(h.connections.Import))
+	mux.Handle("POST /movements/confirm", h.requireSession(h.connections.ConfirmAll))
+	mux.Handle("POST /movements/ignore", h.requireSession(h.connections.IgnoreAll))
+	mux.Handle("POST /movements/{id}/confirm", h.requireSession(h.connections.Confirm))
+	mux.Handle("POST /movements/{id}/occurrence", h.requireSession(h.connections.ConfirmAsOccurrence))
+	mux.Handle("POST /movements/{id}/ignore", h.requireSession(h.connections.Ignore))
 	mux.Handle("GET /connections", h.requireSession(h.connections.Connections))
 	mux.Handle("GET /connections/new", h.requireSession(h.connections.NewSheet))
 	mux.Handle("POST /connections", h.requireSession(h.connections.Save))
@@ -377,7 +373,7 @@ func (h handler) shell(w http.ResponseWriter, r *http.Request, title string) (la
 		return layout.Props{}, false
 	}
 
-	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Email: sess.Email, Now: now, Balance: balance, Connections: h.openFinance.Enabled()}
+	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Email: sess.Email, Now: now, Balance: balance}
 	if cookie, err := r.Cookie(session.FlashCookie); err == nil {
 		s.Flash = cookie.Value
 		http.SetCookie(w, &http.Cookie{Name: session.FlashCookie, Path: r.URL.Path, MaxAge: -1})

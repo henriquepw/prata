@@ -85,15 +85,14 @@ func (w *webClient) connectionID() string {
 	return id
 }
 
-func TestConnections_HiddenWithoutTheEncryptionKey(t *testing.T) {
+func TestConnections_OnlyMovementsWithoutTheEncryptionKey(t *testing.T) {
 	w := newWebClientWith(t, config{pluggyURL: newFakePluggy(t).URL})
 
-	if response := get(w.handler, "/connections", w.cookie); response.Code != http.StatusNotFound {
-		t.Errorf("GET /connections without the key = %d, want %d", response.Code, http.StatusNotFound)
-	}
+	body := get(w.handler, "/connections", w.cookie).Body.String()
+	assertContains(t, body, "nenhum movimento", "Importar arquivo")
 
-	if body := get(w.handler, "/devices", w.cookie).Body.String(); strings.Contains(body, "/connections") {
-		t.Errorf("nav shows Conexões without the key: %s", body)
+	if strings.Contains(body, "nenhuma conexão") || strings.Contains(body, `hx-get="/connections/new"`) {
+		t.Errorf("screen shows the Connections without the key: %s", body)
 	}
 }
 

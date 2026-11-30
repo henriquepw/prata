@@ -51,7 +51,7 @@ func TestReview_IgnoredConnectionMovementNeverComesBackInLaterFetches(t *testing
 	w.fetchNow()
 	w.fetchNow()
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") || !strings.Contains(body, "Salário") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") || !strings.Contains(body, "Salário") {
 		t.Errorf("review after ignoring and fetching again = %s, want only Salário", body)
 	}
 
@@ -92,7 +92,7 @@ func TestReview_BatchConfirmAndIgnoreMixConnectionAndFileMovements(t *testing.T)
 		t.Fatalf("batch ignore = %d: %s", response.Code, response.Body)
 	}
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
 		t.Errorf("review after the batches = %s, want it empty", body)
 	}
 }
@@ -158,7 +158,7 @@ func TestReview_ConfirmingAConnectionMovementAsAnOccurrenceCreatesTheOccurrences
 		t.Errorf("op = %+v, want the occurrence confirmed with the movement's amount", ops[0])
 	}
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
 		t.Errorf("confirmed movement still pending: %s", body)
 	}
 }

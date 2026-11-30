@@ -171,7 +171,7 @@ func TestMovements_UnrecognizedFileIsRefusedWhole(t *testing.T) {
 		assertContains(t, response.Body.String(), "OFX")
 	}
 
-	assertContains(t, get(w.handler, "/movements", w.cookie).Body.String(), "nenhum movimento")
+	assertContains(t, get(w.handler, "/connections", w.cookie).Body.String(), "nenhum movimento")
 }
 
 const csvCard = "date,title,amount\n2024-02-01,Uber *Trip,23.50\n2024-02-01,Uber *Trip,23.50\n2024-02-03,Pagamento recebido,-100.00\n"
@@ -219,7 +219,7 @@ func TestMovements_NotAMemberCannotSeeNorImportIntoTheAccount(t *testing.T) {
 	stranger := *w
 	stranger.cookie = sessionCookie(t, postForm(w.handler, "/login", url.Values{"email": {signup.Email}, "password": {signup.Password}}))
 
-	if body := get(w.handler, "/movements", stranger.cookie).Body.String(); strings.Contains(body, "Mercado") {
+	if body := get(w.handler, "/connections", stranger.cookie).Body.String(); strings.Contains(body, "Mercado") {
 		t.Errorf("stranger sees the movements: %s", body)
 	}
 
@@ -231,7 +231,7 @@ func TestMovements_NotAMemberCannotSeeNorImportIntoTheAccount(t *testing.T) {
 func TestMovements_RoutesRequireSession(t *testing.T) {
 	w := newWebClient(t)
 
-	assertRedirectsToLogin(t, get(w.handler, "/movements"))
+	assertRedirectsToLogin(t, get(w.handler, "/connections"))
 }
 
 // movementID is the id of the movement with the description, whatever its status.
@@ -276,14 +276,14 @@ func TestMovements_ConfirmCreatesTheTransactionOnce(t *testing.T) {
 		t.Errorf("second confirm made ops %+v, want none", ops)
 	}
 
-	body := get(w.handler, "/movements", w.cookie).Body.String()
+	body := get(w.handler, "/connections", w.cookie).Body.String()
 	if strings.Contains(body, "Padaria") || !strings.Contains(body, "Salário") {
 		t.Errorf("pending list after confirm = %s, want only Salário", body)
 	}
 
 	assertContains(t, w.upload(windows1252(ofxBank)).Body.String(), "0 novos, 2 já importados")
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
 		t.Errorf("reimport brought a confirmed movement back: %s", body)
 	}
 }
@@ -313,7 +313,7 @@ func TestMovements_IgnoreHidesItForGood(t *testing.T) {
 
 	assertContains(t, w.upload(windows1252(ofxBank)).Body.String(), "0 novos, 2 já importados")
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") {
 		t.Errorf("ignored movement is back: %s", body)
 	}
 
@@ -344,7 +344,7 @@ func TestMovements_ReviewRoutesRequireSessionAndMembership(t *testing.T) {
 	stranger.submit(http.MethodPost, "/movements/"+movementID+"/confirm", url.Values{})
 	stranger.submit(http.MethodPost, "/movements/"+movementID+"/ignore", url.Values{})
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); !strings.Contains(body, "Padaria") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); !strings.Contains(body, "Padaria") {
 		t.Errorf("stranger reviewed the movement: %s", body)
 	}
 }
@@ -412,7 +412,7 @@ func TestMovements_ConfirmAsOccurrenceListsPendingOfTheSameKindEqualAmountAndClo
 	padaria, internet, salary := expenseRecurrences(w)
 
 	w.submit(http.MethodPost, "/movements/"+w.movementID("Salário")+"/ignore", url.Values{})
-	body := get(w.handler, "/movements", w.cookie).Body.String()
+	body := get(w.handler, "/connections", w.cookie).Body.String()
 
 	assertInOrder(t, body, `"`+padaria+":2024-01-05", `"`+padaria+":2024-02-05", `"`+internet+":2024-01-05")
 	if strings.Contains(body, salary+":") {
@@ -420,7 +420,7 @@ func TestMovements_ConfirmAsOccurrenceListsPendingOfTheSameKindEqualAmountAndClo
 	}
 
 	w.submit(http.MethodPost, "/recurrences/"+padaria+"/occurrences/2024-01-05", url.Values{"month": {"2024-01"}})
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, padaria+":2024-01-05") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, padaria+":2024-01-05") {
 		t.Errorf("confirmed occurrence still offered: %s", body)
 	}
 }
@@ -448,7 +448,7 @@ func TestMovements_ConfirmAsOccurrenceCreatesTheOccurrencesTransactionOnce(t *te
 		t.Errorf("op = %+v, want the occurrence confirmed with the movement's amount", ops[0])
 	}
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria Pão") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria Pão") {
 		t.Errorf("confirmed movement still pending: %s", body)
 	}
 
@@ -507,7 +507,7 @@ func TestMovements_BatchConfirmCreatesOneTransactionEachInOnePullAndSkipsReviewe
 		t.Errorf("repeated batch made ops %+v, want none", ops)
 	}
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
 		t.Errorf("pending list after batch = %s, want empty", body)
 	}
 }
@@ -538,7 +538,7 @@ func TestMovements_BatchIgnoreHidesAllForGoodAndSkipsReviewed(t *testing.T) {
 
 	assertContains(t, w.upload(windows1252(ofxBank)).Body.String(), "0 novos, 2 já importados")
 
-	if body := get(w.handler, "/movements", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
+	if body := get(w.handler, "/connections", w.cookie).Body.String(); strings.Contains(body, "Padaria") || strings.Contains(body, "Salário") {
 		t.Errorf("ignored movements are back: %s", body)
 	}
 
@@ -588,7 +588,7 @@ func TestMovements_ReviewListsOnlyTheActiveAccountsMovements(t *testing.T) {
 
 	w.upload(ofxCard)
 
-	body := get(w.handler, "/movements", w.cookie).Body.String()
+	body := get(w.handler, "/connections", w.cookie).Body.String()
 	assertContains(t, body, "Mercado")
 
 	if strings.Contains(body, "Padaria") {
