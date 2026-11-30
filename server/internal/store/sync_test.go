@@ -24,7 +24,7 @@ func newActor(t *testing.T) (*store.Store, store.Actor) {
 	t.Cleanup(func() { db.Close() })
 
 	key, err := db.CreateAccount(ctx, store.Signup{
-		Email: "ana@example.com", Password: "secret",
+		Username: "ana", Password: "secret",
 		AccountID: "01JXQ8Z4000000000000000000", OwnerID: "01JXQ8Z5000000000000000000", DeviceID: "01JXQ8Z6000000000000000000",
 	}, false)
 	if err != nil {

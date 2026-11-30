@@ -47,7 +47,7 @@ func sessionCookie(t *testing.T, response *httptest.ResponseRecorder) *http.Cook
 }
 
 func credentials() url.Values {
-	return url.Values{"email": {newSignup().Email}, "password": {newSignup().Password}}
+	return url.Values{"username": {newSignup().Username}, "password": {newSignup().Password}}
 }
 
 func login(t *testing.T, handler http.Handler) *http.Cookie {
@@ -104,7 +104,7 @@ func TestLogin_WrongPasswordRerendersForm(t *testing.T) {
 	handler := newHandler(openStore(t), config{})
 	signupKey(t, handler, newSignup())
 
-	response := postForm(handler, "/login", url.Values{"email": {newSignup().Email}, "password": {"wrong"}})
+	response := postForm(handler, "/login", url.Values{"username": {newSignup().Username}, "password": {"wrong"}})
 	if response.Code != http.StatusUnprocessableEntity {
 		t.Errorf("wrong password status = %d, want %d", response.Code, http.StatusUnprocessableEntity)
 	}
@@ -113,7 +113,7 @@ func TestLogin_WrongPasswordRerendersForm(t *testing.T) {
 		t.Errorf("wrong password set cookies %v", response.Result().Cookies())
 	}
 
-	if !strings.Contains(response.Body.String(), "E-mail ou senha inválidos") {
+	if !strings.Contains(response.Body.String(), "Usuário ou senha inválidos") {
 		t.Errorf("wrong password body lacks the error: %s", response.Body)
 	}
 }
@@ -177,7 +177,7 @@ func TestWebSignup(t *testing.T) {
 
 	login(t, handler)
 
-	closed := postForm(handler, "/signup", url.Values{"email": {"bia@example.com"}, "password": {"another secret"}})
+	closed := postForm(handler, "/signup", url.Values{"username": {"bia"}, "password": {"another secret"}})
 	if closed.Code != http.StatusUnprocessableEntity || !strings.Contains(closed.Body.String(), "Cadastro fechado") {
 		t.Errorf("second signup = %d, want %d with the closed message: %s", closed.Code, http.StatusUnprocessableEntity, closed.Body)
 	}
@@ -204,13 +204,13 @@ func TestAuthPages_ShowTheConsoleEntrance(t *testing.T) {
 func TestWebSignup_FlagsEachMissingField(t *testing.T) {
 	handler := newHandler(openStore(t), config{})
 
-	response := postForm(handler, "/signup", url.Values{"email": {"bia"}, "password": {""}})
+	response := postForm(handler, "/signup", url.Values{"username": {" "}, "password": {""}})
 	body := response.Body.String()
 	if response.Code != http.StatusUnprocessableEntity || strings.Count(body, `aria-invalid="true"`) != 2 {
-		t.Errorf("signup without email or password = %d, want %d with both fields invalid: %s", response.Code, http.StatusUnprocessableEntity, body)
+		t.Errorf("signup without username or password = %d, want %d with both fields invalid: %s", response.Code, http.StatusUnprocessableEntity, body)
 	}
 
-	for _, text := range []string{"Informe um e-mail.", "Informe uma senha."} {
+	for _, text := range []string{"Informe um usuário.", "Informe uma senha."} {
 		if !strings.Contains(body, text) {
 			t.Errorf("signup body lacks %q", text)
 		}

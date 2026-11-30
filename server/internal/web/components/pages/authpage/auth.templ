@@ -18,8 +18,8 @@ import (
 // Form is the login or signup form with what the user typed and the errors to show: one per field
 // and Error for the whole form, such as a closed signup.
 type Form struct {
-	Email         string
-	EmailError    string
+	Username      string
+	UsernameError string
 	PasswordError string
 	Error         string
 	CanSignUp     bool
@@ -88,8 +88,8 @@ templ authPage(title, action string, form Form) {
 						<input type="hidden" name={ name } value={ form.Choices[name] }/>
 					}
 				}
-				@formfield.Field("email", l10n.T(ctx, "auth.email"), form.EmailError) {
-					@input.Input(input.Props{ID: "email", Name: "email", Type: "email", Value: form.Email, Required: true, Attributes: formfield.AriaInvalid(form.EmailError, templ.Attributes{"autocomplete": "email"})})
+				@formfield.Field("username", l10n.T(ctx, "auth.username"), form.UsernameError) {
+					@input.Input(input.Props{ID: "username", Name: "username", Type: "text", Value: form.Username, Required: true, Attributes: formfield.AriaInvalid(form.UsernameError, templ.Attributes{"autocomplete": "username"})})
 				}
 				@formfield.Field("password", l10n.T(ctx, "auth.password"), form.PasswordError) {
 					@input.Input(input.Props{ID: "password", Name: "password", Type: "password", Required: true, Attributes: formfield.AriaInvalid(form.PasswordError)})

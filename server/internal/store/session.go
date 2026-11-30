@@ -22,7 +22,7 @@ var ErrInvalidSession = errors.New("invalid session")
 // Session is who a web session acts as, the user's Preferences, the account's currency and when it expires.
 type Session struct {
 	UserID    id.ID
-	Email     string
+	Username  string
 	AccountID id.ID
 	Preferences
 	Currency string
@@ -40,15 +40,15 @@ type Preferences struct {
 	DailyLimitMode string `db:"daily_limit_mode"`
 }
 
-// Authenticate returns the id of the user with this email and password.
-func (s *Store) Authenticate(ctx context.Context, email, password string) (id.ID, error) {
-	query := "SELECT id, secret FROM users WHERE email = ? AND deleted_at IS NULL"
+// Authenticate returns the id of the user with this username and password.
+func (s *Store) Authenticate(ctx context.Context, username, password string) (id.ID, error) {
+	query := "SELECT id, secret FROM users WHERE username = ? AND deleted_at IS NULL"
 
 	var user struct {
 		ID     id.ID  `db:"id"`
 		Secret string `db:"secret"`
 	}
-	err := s.GetContext(ctx, &user, query, email)
+	err := s.GetContext(ctx, &user, query, username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrInvalidCredentials
 	}
@@ -85,7 +85,7 @@ func (s *Store) CreateSession(ctx context.Context, userID id.ID, now time.Time) 
 func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time) (Session, error) {
 	query := `
 		SELECT
-			s.id, s.user_id, u.email, u.language, u.date_format, u.number_format, u.daily_limit_mode,
+			s.id, s.user_id, u.username, u.language, u.date_format, u.number_format, u.daily_limit_mode,
 			a.account_id, c.currency, c.monthly_income, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -97,9 +97,9 @@ func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time)
 	`
 
 	var row struct {
-		ID     id.ID  `db:"id"`
-		UserID id.ID  `db:"user_id"`
-		Email  string `db:"email"`
+		ID       id.ID  `db:"id"`
+		UserID   id.ID  `db:"user_id"`
+		Username string `db:"username"`
 		Preferences
 		AccountID     id.ID  `db:"account_id"`
 		Currency      string `db:"currency"`
@@ -139,7 +139,7 @@ func (s *Store) SessionByToken(ctx context.Context, token string, now time.Time)
 
 	return Session{
 		UserID:        row.UserID,
-		Email:         row.Email,
+		Username:      row.Username,
 		AccountID:     row.AccountID,
 		Preferences:   row.Preferences,
 		Currency:      row.Currency,

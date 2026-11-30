@@ -326,7 +326,7 @@ func TestSync_IsolatesAccounts(t *testing.T) {
 	handler := newHandler(openStore(t), config{isSignupAllowed: true})
 	ana := newClient(t, handler, newSignup())
 	bia := newClient(t, handler, signup{
-		Email: "bia@example.com", Password: "another secret",
+		Username: "bia", Password: "another secret",
 		AccountID: "01JXQ9Z4000000000000000000", OwnerID: "01JXQ9Z5000000000000000000", DeviceID: "01JXQ9Z6000000000000000000",
 	})
 	ana.push(newCategory(ana))
@@ -452,7 +452,7 @@ func TestSnapshot_ReturnsAccountStateWithTombstones(t *testing.T) {
 	laptop := newClient(t, handler, newSignup())
 	pushed := laptop.push(newCategory(laptop), newTransaction(laptop), laptop.op("CATEGORY", categoryID, "DELETE", nil))
 	bia := newClient(t, handler, signup{
-		Email: "bia@example.com", Password: "another secret",
+		Username: "bia", Password: "another secret",
 		AccountID: "01JXQ9Z4000000000000000000", OwnerID: "01JXQ9Z5000000000000000000", DeviceID: "01JXQ9Z6000000000000000000",
 	})
 	if tag := bia.push(bia.op("TAG", "01JXQ9ZA000000000000000000", "CREATE", map[string]any{

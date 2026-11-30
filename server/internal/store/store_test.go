@@ -37,13 +37,13 @@ func TestCreateAccount_WaitsForConcurrentSignup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := conn.ExecContext(ctx, "INSERT INTO users (id, email, secret, created_at, updated_at) VALUES ('01JXQ8ZC000000000000000000', 'bia@example.com', '', '', '')"); err != nil {
+	if _, err := conn.ExecContext(ctx, "INSERT INTO users (id, username, secret, created_at, updated_at) VALUES ('01JXQ8ZC000000000000000000', 'bia', '', '', '')"); err != nil {
 		t.Fatal(err)
 	}
 
 	done := make(chan error)
 	go func() {
-		_, err := db.CreateAccount(ctx, store.Signup{Email: "ana@example.com", Password: "secret", AccountID: accountID, OwnerID: ownerID}, false)
+		_, err := db.CreateAccount(ctx, store.Signup{Username: "ana", Password: "secret", AccountID: accountID, OwnerID: ownerID}, false)
 		done <- err
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -67,7 +67,7 @@ func TestOpen_DefaultsPreferencesAndCurrency(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 
 	for _, statement := range []string{
-		"INSERT INTO users (id, email, secret, created_at, updated_at) VALUES ('" + ownerID + "', 'ana@example.com', '', '', '')",
+		"INSERT INTO users (id, username, secret, created_at, updated_at) VALUES ('" + ownerID + "', 'ana', '', '', '')",
 		"INSERT INTO accounts (id, name, created_by, created_at, updated_at) VALUES ('" + accountID + "', 'Ana', '" + ownerID + "', '', '')",
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {

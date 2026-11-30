@@ -26,7 +26,7 @@ func TestAuthPages_FollowTheBrowserLanguage(t *testing.T) {
 	handler := newHandler(openStore(t), config{isSignupAllowed: true})
 	signupKey(t, handler, newSignup())
 	english := map[string][]string{
-		"/login":  {`<html lang="en" `, "Sign in", "Email", "Password", "&gt; sign in", "Don&#39;t have an account yet?", "Create account"},
+		"/login":  {`<html lang="en" `, "Sign in", "Username", "Password", "&gt; sign in", "Don&#39;t have an account yet?", "Create account"},
 		"/signup": {`<html lang="en" `, "Create account", "&gt; create account", "Already have an account?", "Sign in"},
 	}
 	portuguese := map[string][]string{
@@ -77,10 +77,10 @@ func TestAuthErrors_FollowTheBrowserLanguage(t *testing.T) {
 		form    url.Values
 		texts   []string
 	}{
-		"wrong password": {closed, "/login", url.Values{"email": {newSignup().Email}, "password": {"wrong"}}, []string{"Invalid email or password."}},
-		"missing fields": {closed, "/signup", url.Values{"email": {"bia"}, "password": {""}}, []string{"Enter an email.", "Enter a password."}},
-		"signup closed":  {closed, "/signup", url.Values{"email": {"bia@example.com"}, "password": {"another secret"}}, []string{"Sign-up is closed on this server."}},
-		"email taken":    {open, "/signup", credentials(), []string{"This email already has an account."}},
+		"wrong password": {closed, "/login", url.Values{"username": {newSignup().Username}, "password": {"wrong"}}, []string{"Invalid username or password."}},
+		"missing fields": {closed, "/signup", url.Values{"username": {" "}, "password": {""}}, []string{"Enter a username.", "Enter a password."}},
+		"signup closed":  {closed, "/signup", url.Values{"username": {"bia"}, "password": {"another secret"}}, []string{"Sign-up is closed on this server."}},
+		"username taken": {open, "/signup", credentials(), []string{"This username already has an account."}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			response := browse(tt.handler, http.MethodPost, tt.path, "en-US,en;q=0.9", tt.form)

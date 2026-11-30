@@ -101,7 +101,7 @@ func TestVisitorPages(t *testing.T) {
 
 func TestLoginRejectsBadCredentials(t *testing.T) {
 	routes, _ := signedIn(t)
-	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(url.Values{"email": {"ana@example.com"}, "password": {"wrong"}}.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(url.Values{"username": {"ana"}, "password": {"wrong"}}.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 	routes.ServeHTTP(rec, req)

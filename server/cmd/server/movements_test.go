@@ -211,13 +211,13 @@ func TestMovements_NotAMemberCannotSeeNorImportIntoTheAccount(t *testing.T) {
 	w := newWebClient(t)
 	w.upload(ofxCard)
 
-	signup := store.Signup{Email: "bia@example.com", Password: "another secret", AccountID: id.New(), OwnerID: id.New()}
+	signup := store.Signup{Username: "bia", Password: "another secret", AccountID: id.New(), OwnerID: id.New()}
 	if _, err := w.db.CreateAccount(context.Background(), signup, true); err != nil {
 		t.Fatal(err)
 	}
 
 	stranger := *w
-	stranger.cookie = sessionCookie(t, postForm(w.handler, "/login", url.Values{"email": {signup.Email}, "password": {signup.Password}}))
+	stranger.cookie = sessionCookie(t, postForm(w.handler, "/login", url.Values{"username": {signup.Username}, "password": {signup.Password}}))
 
 	if body := get(w.handler, "/connections", stranger.cookie).Body.String(); strings.Contains(body, "Mercado") {
 		t.Errorf("stranger sees the movements: %s", body)
@@ -334,13 +334,13 @@ func TestMovements_ReviewRoutesRequireSessionAndMembership(t *testing.T) {
 		assertRedirectsToLogin(t, response)
 	}
 
-	signup := store.Signup{Email: "bia@example.com", Password: "another secret", AccountID: id.New(), OwnerID: id.New()}
+	signup := store.Signup{Username: "bia", Password: "another secret", AccountID: id.New(), OwnerID: id.New()}
 	if _, err := w.db.CreateAccount(context.Background(), signup, true); err != nil {
 		t.Fatal(err)
 	}
 
 	stranger := *w
-	stranger.cookie = sessionCookie(t, postForm(w.handler, "/login", url.Values{"email": {signup.Email}, "password": {signup.Password}}))
+	stranger.cookie = sessionCookie(t, postForm(w.handler, "/login", url.Values{"username": {signup.Username}, "password": {signup.Password}}))
 	stranger.submit(http.MethodPost, "/movements/"+movementID+"/confirm", url.Values{})
 	stranger.submit(http.MethodPost, "/movements/"+movementID+"/ignore", url.Values{})
 

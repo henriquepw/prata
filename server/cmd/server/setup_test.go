@@ -95,7 +95,7 @@ func TestWebSetup_SecondSignupSkipsSetupWithTheDefaults(t *testing.T) {
 		t.Fatalf("GET /signup = %d, want the plain form: %s", page.Code, page.Body)
 	}
 
-	signedUp := postForm(handler, "/signup", url.Values{"email": {"bia@example.com"}, "password": {"another secret"}})
+	signedUp := postForm(handler, "/signup", url.Values{"username": {"bia"}, "password": {"another secret"}})
 	assertRedirect(t, signedUp, "/welcome")
 
 	w := &webClient{client: &client{t: t, handler: handler}, cookie: sessionCookie(t, signedUp)}

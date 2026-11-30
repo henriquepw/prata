@@ -27,8 +27,8 @@ import (
 // Form is the login or signup form with what the user typed and the errors to show: one per field
 // and Error for the whole form, such as a closed signup.
 type Form struct {
-	Email         string
-	EmailError    string
+	Username      string
+	UsernameError string
 	PasswordError string
 	Error         string
 	CanSignUp     bool
@@ -419,13 +419,13 @@ func authPage(title, action string, form Form) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = input.Input(input.Props{ID: "email", Name: "email", Type: "email", Value: form.Email, Required: true, Attributes: formfield.AriaInvalid(form.EmailError, templ.Attributes{"autocomplete": "email"})}).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = input.Input(input.Props{ID: "username", Name: "username", Type: "text", Value: form.Username, Required: true, Attributes: formfield.AriaInvalid(form.UsernameError, templ.Attributes{"autocomplete": "username"})}).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = formfield.Field("email", l10n.T(ctx, "auth.email"), form.EmailError).Render(templ.WithChildren(ctx, templ_7745c5c3_Var21), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = formfield.Field("username", l10n.T(ctx, "auth.username"), form.UsernameError).Render(templ.WithChildren(ctx, templ_7745c5c3_Var21), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

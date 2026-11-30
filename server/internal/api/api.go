@@ -68,7 +68,7 @@ func actorFrom(ctx context.Context) store.Actor {
 func (h handler) signup(w http.ResponseWriter, r *http.Request) {
 	var body store.Signup
 	err := json.NewDecoder(r.Body).Decode(&body)
-	if err != nil || !isValidAuth(body.Email, body.Password, body.AccountID, body.OwnerID, body.DeviceID) {
+	if err != nil || !isValidAuth(body.Username, body.Password, body.AccountID, body.OwnerID, body.DeviceID) {
 		writeReason(w, http.StatusBadRequest, "INVALID_REQUEST")
 		return
 	}
@@ -89,7 +89,7 @@ func (h handler) signup(w http.ResponseWriter, r *http.Request) {
 func (h handler) signin(w http.ResponseWriter, r *http.Request) {
 	var body store.Signin
 	err := json.NewDecoder(r.Body).Decode(&body)
-	if err != nil || !isValidAuth(body.Email, body.Password, body.DeviceID) {
+	if err != nil || !isValidAuth(body.Username, body.Password, body.DeviceID) {
 		writeReason(w, http.StatusBadRequest, "INVALID_REQUEST")
 		return
 	}
@@ -217,8 +217,8 @@ func (h handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snapshot)
 }
 
-func isValidAuth(email, password string, ids ...id.ID) bool {
-	return strings.Contains(email, "@") && password != "" && !slices.ContainsFunc(ids, func(id id.ID) bool { return !id.IsValid() })
+func isValidAuth(username, password string, ids ...id.ID) bool {
+	return strings.TrimSpace(username) != "" && password != "" && !slices.ContainsFunc(ids, func(id id.ID) bool { return !id.IsValid() })
 }
 
 func writeReason(w http.ResponseWriter, status int, reason string) {

@@ -55,15 +55,15 @@ func (b Balance) Overdue() int {
 }
 
 // Props is what the console chrome shows on every authenticated page: the screen title, the current path, the
-// user's email, the clock's first tick and the ticker's balance. Flash is the id of the row a sheet just saved,
+// user's username, the clock's first tick and the ticker's balance. Flash is the id of the row a sheet just saved,
 // which the page marks with data-flash.
 type Props struct {
-	Title   string
-	Path    string
-	Email   string
-	Now     time.Time
-	Balance Balance
-	Flash   string
+	Title    string
+	Path     string
+	Username string
+	Now      time.Time
+	Balance  Balance
+	Flash    string
 }
 
 // nav is the rail, in the order of the number shortcuts. Label is the i18n key of the screen's name, which is also
@@ -1037,9 +1037,9 @@ func Ticker(s Props, oob bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var52 string
-		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(s.Email)
+		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(s.Username)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/view/layout/layout.templ`, Line: 292, Col: 190}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/view/layout/layout.templ`, Line: 292, Col: 193}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 		if templ_7745c5c3_Err != nil {

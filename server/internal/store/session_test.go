@@ -24,7 +24,7 @@ func openWithUser(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	signup := store.Signup{Email: "ana@example.com", Password: "correct horse", AccountID: accountID, OwnerID: ownerID}
+	signup := store.Signup{Username: "ana", Password: "correct horse", AccountID: accountID, OwnerID: ownerID}
 	if _, err := db.CreateAccount(context.Background(), signup, false); err != nil {
 		t.Fatal(err)
 	}
@@ -35,16 +35,16 @@ func openWithUser(t *testing.T) *store.Store {
 func TestAuthenticate(t *testing.T) {
 	db := openWithUser(t)
 	tests := []struct {
-		name, email, password string
-		wantErr               error
+		name, username, password string
+		wantErr                  error
 	}{
-		{name: "right password", email: "ana@example.com", password: "correct horse"},
-		{name: "wrong password", email: "ana@example.com", password: "wrong", wantErr: store.ErrInvalidCredentials},
-		{name: "unknown email", email: "bia@example.com", password: "correct horse", wantErr: store.ErrInvalidCredentials},
+		{name: "right password", username: "ana", password: "correct horse"},
+		{name: "wrong password", username: "ana", password: "wrong", wantErr: store.ErrInvalidCredentials},
+		{name: "unknown username", username: "bia", password: "correct horse", wantErr: store.ErrInvalidCredentials},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			userID, err := db.Authenticate(context.Background(), tt.email, tt.password)
+			userID, err := db.Authenticate(context.Background(), tt.username, tt.password)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Authenticate error = %v, want %v", err, tt.wantErr)
 			}
@@ -56,7 +56,7 @@ func TestAuthenticate(t *testing.T) {
 	}
 }
 
-func TestSessionByToken_ResolvesUserEmailAndAccount(t *testing.T) {
+func TestSessionByToken_ResolvesUserUsernameAndAccount(t *testing.T) {
 	db := openWithUser(t)
 	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	token, err := db.CreateSession(context.Background(), ownerID, now)
@@ -71,7 +71,7 @@ func TestSessionByToken_ResolvesUserEmailAndAccount(t *testing.T) {
 
 	want := store.Session{
 		UserID:    ownerID,
-		Email:     "ana@example.com",
+		Username:  "ana",
 		AccountID: accountID,
 		Language:  "pt-BR", DateFormat: "DD/MM/YYYY", NumberFormat: "1.234,56", DailyLimitMode: "DYNAMIC",
 		Currency:  "BRL",

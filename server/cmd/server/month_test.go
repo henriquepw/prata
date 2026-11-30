@@ -408,7 +408,7 @@ func TestWebTicker_ShowsBalancesAndPendingOnEveryPage(t *testing.T) {
 	)
 
 	body := get(w.handler, "/categories", w.cookie).Body.String()
-	if !strings.Contains(body, newSignup().Email) {
+	if !strings.Contains(body, newSignup().Username) {
 		t.Errorf("categories ticker lacks the user: %s", body)
 	}
 

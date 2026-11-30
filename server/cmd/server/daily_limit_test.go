@@ -265,8 +265,8 @@ func (w *webClient) newAccountMate() *webClient {
 	}
 
 	query = `
-		INSERT INTO users (id, email, secret, created_at, updated_at)
-		VALUES (?, 'bia@example.com', '', ?, ?)
+		INSERT INTO users (id, username, secret, created_at, updated_at)
+		VALUES (?, 'bia', '', ?, ?)
 	`
 	if _, err := w.db.ExecContext(ctx, query, userID, now, now); err != nil {
 		w.t.Fatal(err)

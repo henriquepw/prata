@@ -46,15 +46,15 @@ func (b Balance) Overdue() int {
 }
 
 // Props is what the console chrome shows on every authenticated page: the screen title, the current path, the
-// user's email, the clock's first tick and the ticker's balance. Flash is the id of the row a sheet just saved,
+// user's username, the clock's first tick and the ticker's balance. Flash is the id of the row a sheet just saved,
 // which the page marks with data-flash.
 type Props struct {
-	Title   string
-	Path    string
-	Email   string
-	Now     time.Time
-	Balance Balance
-	Flash   string
+	Title    string
+	Path     string
+	Username string
+	Now      time.Time
+	Balance  Balance
+	Flash    string
 }
 
 // nav is the rail, in the order of the number shortcuts. Label is the i18n key of the screen's name, which is also
@@ -289,7 +289,7 @@ templ Ticker(s Props, oob bool) {
 		}
 		class="contents"
 	>
-		<div class={ tickerCell }><dt class="text-2xs uppercase tracking-widest text-muted-foreground">{ l10n.T(ctx, "layout.user") }</dt><dd class="flex items-center gap-2 tabular-nums">{ s.Email }</dd></div>
+		<div class={ tickerCell }><dt class="text-2xs uppercase tracking-widest text-muted-foreground">{ l10n.T(ctx, "layout.user") }</dt><dd class="flex items-center gap-2 tabular-nums">{ s.Username }</dd></div>
 	</dl>
 }
 

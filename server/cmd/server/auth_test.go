@@ -10,7 +10,7 @@ import (
 )
 
 type signup struct {
-	Email      string `json:"email"`
+	Username   string `json:"username"`
 	Password   string `json:"password"`
 	DeviceName string `json:"device_name"`
 	AccountID  string `json:"account_id"`
@@ -20,7 +20,7 @@ type signup struct {
 
 func newSignup() signup {
 	return signup{
-		Email:      "ana@example.com",
+		Username:   "ana",
 		Password:   "correct horse",
 		DeviceName: "laptop",
 		AccountID:  "01JXQ8Z4000000000000000000",
@@ -85,7 +85,7 @@ func TestSignup_ThenSignoutRevokesKey(t *testing.T) {
 
 func TestSignup_OnlyFirstUserUnlessAllowed(t *testing.T) {
 	second := signup{
-		Email:     "bia@example.com",
+		Username:  "bia",
 		Password:  "another secret",
 		AccountID: "01JXQ9Z4000000000000000000",
 		OwnerID:   "01JXQ9Z5000000000000000000",
@@ -118,7 +118,7 @@ func TestSignup_DuplicateIDWritesNothing(t *testing.T) {
 	}{
 		{name: "account", duplicate: func(s *signup) { s.AccountID = newSignup().AccountID }},
 		{name: "user", duplicate: func(s *signup) { s.OwnerID = newSignup().OwnerID }},
-		{name: "email", duplicate: func(s *signup) { s.Email = newSignup().Email }},
+		{name: "username", duplicate: func(s *signup) { s.Username = newSignup().Username }},
 		{name: "device", duplicate: func(s *signup) { s.DeviceID = newSignup().DeviceID }},
 	}
 	for _, tt := range tests {
@@ -127,7 +127,7 @@ func TestSignup_DuplicateIDWritesNothing(t *testing.T) {
 			signupKey(t, handler, newSignup())
 
 			fresh := signup{
-				Email:     "bia@example.com",
+				Username:  "bia",
 				Password:  "another secret",
 				AccountID: "01JXQ9Z4000000000000000000",
 				OwnerID:   "01JXQ9Z5000000000000000000",
@@ -165,7 +165,7 @@ func TestAPI_RejectsMissingOrUnknownKey(t *testing.T) {
 }
 
 type signin struct {
-	Email      string `json:"email"`
+	Username   string `json:"username"`
 	Password   string `json:"password"`
 	DeviceID   string `json:"device_id"`
 	DeviceName string `json:"device_name"`
@@ -206,7 +206,7 @@ func signinAs(t *testing.T, handler http.Handler, body signin) signedIn {
 }
 
 func newSignin() signin {
-	return signin{Email: "ana@example.com", Password: "correct horse", DeviceID: "01JXQ8Z9000000000000000000", DeviceName: "phone"}
+	return signin{Username: "ana", Password: "correct horse", DeviceID: "01JXQ8Z9000000000000000000", DeviceName: "phone"}
 }
 
 func TestSignin_JoinsAccountWithNewDeviceKey(t *testing.T) {
@@ -239,7 +239,7 @@ func TestSignin_RefusesWithoutCreatingDevice(t *testing.T) {
 	handler := newHandler(db, config{isSignupAllowed: true})
 	signupKey(t, handler, newSignup())
 	signupKey(t, handler, signup{
-		Email: "bia@example.com", Password: "another secret",
+		Username: "bia", Password: "another secret",
 		AccountID: "01JXQ9Z4000000000000000000", OwnerID: "01JXQ9Z5000000000000000000", DeviceID: "01JXQ9Z6000000000000000000",
 	})
 	tests := []struct {
@@ -248,7 +248,7 @@ func TestSignin_RefusesWithoutCreatingDevice(t *testing.T) {
 		status int
 	}{
 		{name: "wrong password", status: http.StatusUnauthorized, change: func(s *signin) { s.Password = "wrong" }},
-		{name: "unknown email", status: http.StatusUnauthorized, change: func(s *signin) { s.Email = "eve@example.com" }},
+		{name: "unknown username", status: http.StatusUnauthorized, change: func(s *signin) { s.Username = "eve" }},
 		{name: "device of another user", status: http.StatusConflict, change: func(s *signin) { s.DeviceID = "01JXQ9Z6000000000000000000" }},
 		{name: "invalid device id", status: http.StatusBadRequest, change: func(s *signin) { s.DeviceID = "not-a-ulid" }},
 	}

@@ -187,15 +187,15 @@ func (h handler) renderEntrance(w http.ResponseWriter, r *http.Request, status i
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
-	email := strings.TrimSpace(r.PostFormValue("email"))
-	userID, err := h.db.Authenticate(r.Context(), email, r.PostFormValue("password"))
+	username := strings.TrimSpace(r.PostFormValue("username"))
+	userID, err := h.db.Authenticate(r.Context(), username, r.PostFormValue("password"))
 	if errors.Is(err, store.ErrInvalidCredentials) {
 		empty, ok := h.isEmpty(w, r)
 		if !ok {
 			return
 		}
 
-		h.renderEntrance(w, r, http.StatusUnprocessableEntity, empty, authpage.Form{Email: email, PasswordError: l10n.T(r.Context(), "auth.error.credentials")}, authpage.LoginPage)
+		h.renderEntrance(w, r, http.StatusUnprocessableEntity, empty, authpage.Form{Username: username, PasswordError: l10n.T(r.Context(), "auth.error.credentials")}, authpage.LoginPage)
 		return
 	}
 
@@ -209,25 +209,25 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) signup(w http.ResponseWriter, r *http.Request) {
 	choices, r := settingform.Chosen(r)
-	email := strings.TrimSpace(r.PostFormValue("email"))
+	username := strings.TrimSpace(r.PostFormValue("username"))
 	password := r.PostFormValue("password")
-	fm := authpage.Form{Email: email, Choices: choices.Fields()}
-	if !strings.Contains(email, "@") {
-		fm.EmailError = l10n.T(r.Context(), "auth.error.email")
+	fm := authpage.Form{Username: username, Choices: choices.Fields()}
+	if username == "" {
+		fm.UsernameError = l10n.T(r.Context(), "auth.error.username")
 	}
 
 	if password == "" {
 		fm.PasswordError = l10n.T(r.Context(), "auth.error.password")
 	}
 
-	if fm.EmailError == "" && fm.PasswordError == "" {
-		signup := store.Signup{Email: email, Password: password, AccountID: id.New(), OwnerID: id.New(), Language: l10n.Language(r.Context()), DateFormat: choices.DateFormat, NumberFormat: choices.NumberFormat, Currency: choices.Currency}
+	if fm.UsernameError == "" && fm.PasswordError == "" {
+		signup := store.Signup{Username: username, Password: password, AccountID: id.New(), OwnerID: id.New(), Language: l10n.Language(r.Context()), DateFormat: choices.DateFormat, NumberFormat: choices.NumberFormat, Currency: choices.Currency}
 		_, err := h.db.CreateAccount(r.Context(), signup, h.isSignupAllowed)
 		switch {
 		case errors.Is(err, store.ErrSignupClosed):
 			fm.Error = l10n.T(r.Context(), "auth.error.closed")
 		case errors.Is(err, store.ErrDuplicateID):
-			fm.EmailError = l10n.T(r.Context(), "auth.error.taken")
+			fm.UsernameError = l10n.T(r.Context(), "auth.error.taken")
 		case err != nil:
 			session.InternalError(w, "creating account", err)
 			return
@@ -373,7 +373,7 @@ func (h handler) shell(w http.ResponseWriter, r *http.Request, title string) (la
 		return layout.Props{}, false
 	}
 
-	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Email: sess.Email, Now: now, Balance: balance}
+	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Username: sess.Username, Now: now, Balance: balance}
 	if cookie, err := r.Cookie(session.FlashCookie); err == nil {
 		s.Flash = cookie.Value
 		http.SetCookie(w, &http.Cookie{Name: session.FlashCookie, Path: r.URL.Path, MaxAge: -1})

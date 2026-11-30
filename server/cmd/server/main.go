@@ -176,7 +176,7 @@ func newHandler(db *store.Store, cfg config) http.Handler {
 }
 
 // resetPassword reads the new password from the first line of stdin, typed or piped.
-func resetPassword(dbPath, email string) error {
+func resetPassword(dbPath, username string) error {
 	fmt.Fprint(os.Stderr, "New password: ")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -195,7 +195,7 @@ func resetPassword(dbPath, email string) error {
 	}
 	defer db.Close()
 
-	return db.ResetPassword(ctx, email, password)
+	return db.ResetPassword(ctx, username, password)
 }
 
 func healthcheck(addr string) error {

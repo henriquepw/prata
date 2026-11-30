@@ -349,7 +349,7 @@ func (p Page) renderMonth(w http.ResponseWriter, r *http.Request, status int, fl
 	}
 
 	page.Flash, page.Error, page.Focus = flash, message, r.URL.Path == "/launch"
-	session.Render(w, r, status, monthSwap(layout.Props{Email: sess.Email, Balance: balance}, page))
+	session.Render(w, r, status, monthSwap(layout.Props{Username: sess.Username, Balance: balance}, page))
 }
 
 // totals is the INCOME and the OUTCOME sums of transactions, in cents.

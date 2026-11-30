@@ -31,7 +31,7 @@ func signedInWith(t *testing.T, openFinance openfinance.Config) (http.Handler, *
 	t.Cleanup(func() { db.Close() })
 
 	routes := New(db, true, openFinance)
-	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(url.Values{"email": {"ana@example.com"}, "password": {"correct horse"}}.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(url.Values{"username": {"ana"}, "password": {"correct horse"}}.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 	routes.ServeHTTP(rec, req)

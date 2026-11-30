@@ -43,7 +43,7 @@ func TestRun_ResetPassword(t *testing.T) {
 	cookie := login(t, handler)
 
 	withStdin(t, "new secret\n")
-	if got := run([]string{"reset-password", newSignup().Email}, []string{"PRATA_DB_PATH=" + path}); got != 0 {
+	if got := run([]string{"reset-password", newSignup().Username}, []string{"PRATA_DB_PATH=" + path}); got != 0 {
 		t.Fatalf("reset-password exit code = %d, want 0", got)
 	}
 
@@ -56,22 +56,22 @@ func TestRun_ResetPassword(t *testing.T) {
 		t.Errorf("login with old password status = %d, want %d", got, http.StatusUnprocessableEntity)
 	}
 
-	fresh := url.Values{"email": {newSignup().Email}, "password": {"new secret"}}
+	fresh := url.Values{"username": {newSignup().Username}, "password": {"new secret"}}
 	if got := postForm(handler, "/login", fresh).Code; got != http.StatusSeeOther {
 		t.Errorf("login with new password status = %d, want %d", got, http.StatusSeeOther)
 	}
 }
 
-func TestRun_ResetPasswordUnknownEmail(t *testing.T) {
+func TestRun_ResetPasswordUnknownUsername(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "prata.db")
 	logs := captureLogs(t)
 
 	withStdin(t, "new secret\n")
-	if got := run([]string{"reset-password", "nobody@example.com"}, []string{"PRATA_DB_PATH=" + path}); got != 1 {
-		t.Errorf("unknown email exit code = %d, want 1", got)
+	if got := run([]string{"reset-password", "nobody"}, []string{"PRATA_DB_PATH=" + path}); got != 1 {
+		t.Errorf("unknown username exit code = %d, want 1", got)
 	}
 
-	if !strings.Contains(logs.String(), "no user with email nobody@example.com") {
-		t.Errorf("logs = %q, want unknown email error", logs.String())
+	if !strings.Contains(logs.String(), "no user with username nobody") {
+		t.Errorf("logs = %q, want unknown username error", logs.String())
 	}
 }

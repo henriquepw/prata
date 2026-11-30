@@ -30,7 +30,7 @@ var (
 // Signup creates an account adopting the given ids; DeviceID, DeviceName are empty for a web signup. Language,
 // the language of the signup page, DateFormat, NumberFormat and Currency only come from the web; empty is the default.
 type Signup struct {
-	Email        string `json:"email"`
+	Username     string `json:"username"`
 	Password     string `json:"password"`
 	DeviceName   string `json:"device_name"`
 	AccountID    id.ID  `json:"account_id"`
@@ -43,7 +43,7 @@ type Signup struct {
 }
 
 type Signin struct {
-	Email      string `json:"email"`
+	Username   string `json:"username"`
 	Password   string `json:"password"`
 	DeviceID   id.ID  `json:"device_id"`
 	DeviceName string `json:"device_name"`
@@ -100,7 +100,7 @@ func (s *Store) CreateAccount(ctx context.Context, signup Signup, isSignupAllowe
 	now := formatTime(time.Now())
 	webDeviceID := id.New()
 	insertUser := `
-		INSERT INTO users (id, email, secret, language, date_format, number_format, created_at, updated_at)
+		INSERT INTO users (id, username, secret, language, date_format, number_format, created_at, updated_at)
 		VALUES (
 			?, ?, ?,
 			COALESCE(NULLIF(?, ''), 'pt-BR'),
@@ -127,11 +127,11 @@ func (s *Store) CreateAccount(ctx context.Context, signup Signup, isSignupAllowe
 	statements := []statement{
 		{
 			insertUser,
-			[]any{signup.OwnerID, signup.Email, hashPassword(signup.Password), signup.Language, signup.DateFormat, signup.NumberFormat, now, now},
+			[]any{signup.OwnerID, signup.Username, hashPassword(signup.Password), signup.Language, signup.DateFormat, signup.NumberFormat, now, now},
 		},
 		{
 			insertAccount,
-			[]any{signup.AccountID, signup.Email, signup.Currency, signup.OwnerID, now, now},
+			[]any{signup.AccountID, signup.Username, signup.Currency, signup.OwnerID, now, now},
 		},
 		{
 			insertAccountUserLink,
@@ -176,7 +176,7 @@ func (s *Store) CreateAccount(ctx context.Context, signup Signup, isSignupAllowe
 // Signin registers a device on the user's account, or reissues the key of the user's own device with that id
 // unless it is the account's web device (its first), and returns who the new API key acts as and the key.
 func (s *Store) Signin(ctx context.Context, dto Signin) (Actor, string, error) {
-	userID, err := s.Authenticate(ctx, dto.Email, dto.Password)
+	userID, err := s.Authenticate(ctx, dto.Username, dto.Password)
 	if err != nil {
 		return Actor{}, "", err
 	}
@@ -283,7 +283,7 @@ func (s *Store) RevokeDevice(ctx context.Context, accountID, deviceID id.ID) err
 }
 
 // ResetPassword replaces the user's password, deletes all their web sessions and revokes all their API keys.
-func (s *Store) ResetPassword(ctx context.Context, email, password string) error {
+func (s *Store) ResetPassword(ctx context.Context, username, password string) error {
 	tx, err := s.BeginTxx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("starting password reset: %w", err)
@@ -293,14 +293,14 @@ func (s *Store) ResetPassword(ctx context.Context, email, password string) error
 	query := `
 		UPDATE users
 		SET secret = ?, updated_at = ?
-		WHERE email = ? AND deleted_at IS NULL
+		WHERE username = ? AND deleted_at IS NULL
 		RETURNING id
 	`
 
 	var userID string
-	err = tx.GetContext(ctx, &userID, query, hashPassword(password), formatTime(time.Now()), email)
+	err = tx.GetContext(ctx, &userID, query, hashPassword(password), formatTime(time.Now()), username)
 	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("no user with email %s", email)
+		return fmt.Errorf("no user with username %s", username)
 	}
 
 	if err != nil {
