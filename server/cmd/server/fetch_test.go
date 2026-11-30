@@ -318,7 +318,7 @@ func TestFetch_ConnectionsScreenOffersFetchNowOnlyWithAConnection(t *testing.T) 
 	}
 
 	w.connect(pluggyItemID)
-	w.assertBody("/connections", `hx-post="/connections/fetch"`, "buscar agora")
+	w.assertBody("/connections", `hx-post="/connections/fetch"`, "sincronizar")
 }
 
 func TestFetch_AFailedFetchKeepsTheItemStateAndWarns(t *testing.T) {
