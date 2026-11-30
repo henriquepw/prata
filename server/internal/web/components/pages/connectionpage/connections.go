@@ -123,8 +123,8 @@ func (p Page) NewSheet(w http.ResponseWriter, r *http.Request) {
 }
 
 // Save registers every Item id of the sheet, one per line, on the current account after Pluggy confirms each Item
-// exists for the user's credentials, and reloads the page; it answers 422 with the sheet and stores nothing when any
-// Item is unknown or unreachable or the account is not BRL.
+// exists for the user's credentials, fetches the user's Connections and reloads the page; it answers 422 with the
+// sheet and stores nothing when any Item is unknown or unreachable or the account is not BRL.
 func (p Page) Save(w http.ResponseWriter, r *http.Request) {
 	if !p.openFinance.Enabled() {
 		http.NotFound(w, r)
@@ -181,6 +181,12 @@ func (p Page) Save(w http.ResponseWriter, r *http.Request) {
 	if len(fm.Errors) > 0 {
 		session.Render(w, r, http.StatusUnprocessableEntity, connectionSheet(fm))
 		return
+	}
+
+	// The Connections are saved: a failed first fetch only leaves them for "fetch now", whose state shows the cause.
+	fetcher := openfinance.Fetcher{DB: p.db, Config: p.openFinance}
+	if err := fetcher.Fetch(r.Context(), sess.UserID, time.Now().In(session.Location(r))); err != nil {
+		slog.Warn("fetching new connections", "error", err)
 	}
 
 	w.Header().Set("HX-Refresh", "true")

@@ -97,7 +97,7 @@ func monthStart(now time.Time) string {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Format(time.DateOnly)
 }
 
-func TestFetch_FirstTimeReadsFromTheStartOfTheMonthAndListsPostedMovementsForReview(t *testing.T) {
+func TestFetch_ConnectingReadsFromTheStartOfTheMonthAndListsPostedMovementsForReview(t *testing.T) {
 	w, fake := connected(t)
 	today := time.Now().Format(time.DateOnly)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
@@ -105,10 +105,9 @@ func TestFetch_FirstTimeReadsFromTheStartOfTheMonthAndListsPostedMovementsForRev
 		[]map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)},
 		[]map[string]any{pluggyTransaction("t2", "POSTED", today, "Salário", 1500)},
 	)
-	w.connect(pluggyItemID)
 
-	if response := w.fetchNow(); response.StatusCode >= 300 {
-		t.Fatalf("POST /connections/fetch = %d", response.StatusCode)
+	if !w.connect(pluggyItemID) {
+		t.Fatal("POST /connections did not reload the page")
 	}
 
 	w.assertBody("/connections", "Padaria", "−R$ 45,90", "Salário", "R$ 1.500,00", "Conta Corrente", "Pluggy Bank")
@@ -178,7 +177,6 @@ func TestFetch_TwiceNeverDuplicatesMovements(t *testing.T) {
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
 	w.connect(pluggyItemID)
 	w.fetchNow()
-	w.fetchNow()
 
 	if got := w.movementDescriptions(); len(got) != 1 {
 		t.Errorf("movements after two fetches = %v, want one", got)
@@ -228,7 +226,6 @@ func TestFetch_LaterReadsFromAWeekBeforeTheLastFetch(t *testing.T) {
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{})
 	w.connect(pluggyItemID)
 	w.fetchNow()
-	w.fetchNow()
 
 	want := time.Now().AddDate(0, 0, -7).Format(time.DateOnly)
 	if got := fake.dateFroms(); len(got) != 2 || got[0] != monthStart(time.Now()) || got[1] != want {
@@ -262,9 +259,9 @@ func TestFetch_ABrokenConnectionDoesNotStopTheOthers(t *testing.T) {
 func TestFetch_OnlyTheUsersOwnConnectionsAndBalancesStayPut(t *testing.T) {
 	w, fake := connected(t)
 	today := time.Now().Format(time.DateOnly)
+	w.connect(pluggyItemID)
 	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
 	fake.serveTransactions(pluggyBankAccountID, []map[string]any{pluggyTransaction("t1", "POSTED", today, "Padaria", -45.9)})
-	w.connect(pluggyItemID)
 
 	mate := w.newAccountMate()
 	before := stableBody(get(w.handler, "/", w.cookie).Body.String())
