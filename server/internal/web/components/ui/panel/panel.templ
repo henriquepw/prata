@@ -55,7 +55,7 @@ templ Panel(title, class string, action templ.Component) {
 
 // Kpi is a loose KPI box: the decoded value over its label.
 templ Kpi(label, value string) {
-	<div class="kpi min-w-38 flex-1 border border-line-soft px-2 pt-5 pb-4 text-center">
+	<div class="kpi min-w-fit flex-1 border border-line-soft px-2 pt-5 pb-4 text-center">
 		<div class="text-2xl font-semibold text-nowrap tabular-nums">
 			@decoded(value, "value")
 		</div>

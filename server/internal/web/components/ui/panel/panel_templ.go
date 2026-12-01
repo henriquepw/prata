@@ -236,7 +236,7 @@ func Kpi(label, value string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"kpi min-w-38 flex-1 border border-line-soft px-2 pt-5 pb-4 text-center\"><div class=\"text-2xl font-semibold text-nowrap tabular-nums\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"kpi min-w-fit flex-1 border border-line-soft px-2 pt-5 pb-4 text-center\"><div class=\"text-2xl font-semibold text-nowrap tabular-nums\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
