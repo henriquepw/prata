@@ -103,6 +103,12 @@ templ HeadScript() {
 		    document.cookie = 'theme=' + ({ system: 'light', light: 'dark' }[theme()] ?? 'system') + '; path=/; max-age=31536000; samesite=lax'
 		    applyTheme()
 		  }
+		  // Login and logout cross between the entrance pages and the console: both documents tag that navigation's
+		  // View Transition, so the CSS zooms the whole page instead of only main.
+		  const entrance = url => /^\/(login|signup|setup)$/.test(new URL(url).pathname)
+		  const sessionType = (from, to) => from && to && entrance(from) !== entrance(to) ? (entrance(from) ? 'login' : 'logout') : ''
+		  addEventListener('pageswap', e => { const t = e.viewTransition && sessionType(location.href, e.activation?.entry?.url); if (t) e.viewTransition.types.add(t) })
+		  addEventListener('pagereveal', e => { const t = e.viewTransition && sessionType(window.navigation?.activation?.from?.url, location.href); if (t) e.viewTransition.types.add(t) })
 		  document.cookie = 'tz=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone) + '; path=/; max-age=31536000; samesite=lax'
 		  const pad = n => String(n).padStart(2, '0')
 		  const tick = () => document.querySelectorAll('[data-clock]').forEach(e => {

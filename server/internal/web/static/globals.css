@@ -473,6 +473,29 @@ main {
   animation: vt-in var(--swap) var(--ease) both;
 }
 
+/* Login and logout (types set by HeadScript): the whole page zooms, into the console or back out of it. */
+html:active-view-transition-type(login, logout) main {
+  view-transition-name: none;
+}
+
+html:active-view-transition-type(login, logout)::view-transition-old(root) {
+  animation: vt-zoom-out var(--swap) var(--ease) both;
+}
+
+html:active-view-transition-type(login, logout)::view-transition-new(root) {
+  animation: vt-zoom-in var(--swap) var(--ease) both;
+}
+
+html:active-view-transition-type(login)::view-transition-old(root),
+html:active-view-transition-type(logout)::view-transition-new(root) {
+  --zoom: 1.03;
+}
+
+html:active-view-transition-type(login)::view-transition-new(root),
+html:active-view-transition-type(logout)::view-transition-old(root) {
+  --zoom: 0.97;
+}
+
 /* The sheet slides in from the right and back out: display and overlay are discrete, so the closing dialog stays on
    screen (and on the top layer) until the slide ends. Firefox can't transition overlay, so the closing dialog leaves
    the top layer at once and loses the :modal position; fixed and z-index keep it in place while it slides out. */
@@ -574,6 +597,20 @@ dialog.sheet:not([open]) {
   from {
     opacity: 0;
     transform: translateY(--spacing(1));
+  }
+}
+
+@keyframes vt-zoom-out {
+  to {
+    opacity: 0;
+    scale: var(--zoom);
+  }
+}
+
+@keyframes vt-zoom-in {
+  from {
+    opacity: 0;
+    scale: var(--zoom);
   }
 }
 
