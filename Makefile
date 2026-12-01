@@ -1,5 +1,6 @@
 TAILWIND_VERSION := v4.3.4
 GREMLINS_VERSION := v0.6.0
+VERSION ?= $(shell git describe --tags 2>/dev/null || echo dev)
 
 export PATH := $(CURDIR)/.bin:$(PATH)
 
@@ -67,7 +68,7 @@ build: build/server build/tui
 ## build/server: build the server into bin/server
 .PHONY: build/server
 build/server:
-	go build -o bin/server ./server/cmd/server
+	go build -ldflags "-X github.com/henriquepw/prata/server/internal/web/components/view/entrance.Version=$(VERSION)" -o bin/server ./server/cmd/server
 
 ## build/tui: build the tui into bin/tui
 .PHONY: build/tui
