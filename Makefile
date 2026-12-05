@@ -24,7 +24,7 @@ help: Makefile
 setup:
 	@GOBIN=$(CURDIR)/.bin go install github.com/air-verse/air@latest
 	@GOBIN=$(CURDIR)/.bin go install github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)
-	@curl -sSfL -o .bin/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/$(TAILWIND_VERSION)/tailwindcss-linux-x64
+	@curl -sSfL -o .bin/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/$(TAILWIND_VERSION)/tailwindcss-$(subst darwin,macos,$(shell go env GOOS))-$(subst amd64,x64,$(shell go env GOARCH))
 	@chmod +x .bin/tailwindcss
 
 
