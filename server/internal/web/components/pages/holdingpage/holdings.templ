@@ -1,0 +1,169 @@
+package holdingpage
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/henriquepw/prata/server/internal/l10n"
+	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/badge"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/empty"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/formfield"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/input"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/panel"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/sheet"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/style"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
+	"github.com/henriquepw/prata/server/internal/web/components/view/entry"
+	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
+	"github.com/henriquepw/prata/server/internal/web/prefs"
+)
+
+templ holdingsPage(s layout.Props, holdings []store.Holding, points []point) {
+	@layout.Layout(s) {
+		if len(holdings) > 0 {
+			<div class="flex flex-wrap gap-3">
+				@panel.Kpi(l10n.T(ctx, "holdings.total"), prefs.Money(ctx, total(holdings)))
+			</div>
+		}
+		if len(points) > 0 {
+			@panel.Panel(l10n.T(ctx, "holdings.evolution"), "", nil) {
+				@chart(points)
+			}
+		}
+		@panel.Panel(l10n.T(ctx, "nav.investments"), "", sheet.NewAction("/investments/new")) {
+			if len(holdings) == 0 {
+				@empty.Empty(l10n.T(ctx, "holdings.empty"))
+				<p class="mt-2.5 max-w-prose text-muted-foreground">{ l10n.T(ctx, "holdings.empty_hint") }</p>
+			} else {
+				@table.Table() {
+					@table.Header() {
+						@table.Row() {
+							@table.Head(table.HeadProps{Class: "w-full"}) {
+								{ l10n.T(ctx, "field.name") }
+							}
+							@table.Head(table.HeadProps{Class: "text-right"}) {
+								{ l10n.T(ctx, "holdings.change") }
+							}
+							@table.Head(table.HeadProps{Class: "text-right"}) {
+								{ l10n.T(ctx, "field.amount") }
+							}
+						}
+					}
+					@table.Body() {
+						for _, holding := range holdings {
+							@table.Row(sheet.Row("/investments/"+holding.ID.String(), holding.ID.String() == s.Flash)) {
+								@table.Cell(table.CellProps{Class: "whitespace-normal"}) {
+									{ holding.Name }
+									if isStale(holding, s.Now) {
+										@badge.Badge(badge.Props{Variant: badge.VariantSecondary}) {
+											{ l10n.T(ctx, "holdings.stale") }
+										}
+									}
+								}
+								@table.Cell(table.CellProps{Class: "text-right tabular-nums"}) {
+									if holding.Previous != nil {
+										@change(holding.Value - *holding.Previous)
+									}
+								}
+								@table.Cell(table.CellProps{Class: "text-right tabular-nums"}) {
+									{ prefs.Money(ctx, holding.Value) }
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// change is the variation since the previous value, with its sign and color.
+templ change(cents int64) {
+	if cents > 0 {
+		<span class="text-cat-green">+{ prefs.Money(ctx, cents) }</span>
+	} else if cents < 0 {
+		<span class="text-destructive">{ prefs.Money(ctx, cents) }</span>
+	} else {
+		<span class="text-muted-foreground">{ prefs.Money(ctx, 0) }</span>
+	}
+}
+
+// monthLabel is the month of a point, as "novembro de 2026".
+func monthLabel(ctx context.Context, month time.Time) string {
+	return l10n.T(ctx, "month.year", l10n.T(ctx, "month."+month.Month().String()), month.Year())
+}
+
+// polyline places the points in the chart's viewBox, the highest value on top and zero at the bottom; a single point
+// is a flat line across.
+func polyline(points []point) string {
+	if len(points) == 1 {
+		points = append(points, points[0])
+	}
+
+	top := int64(1)
+	for _, p := range points {
+		top = max(top, p.Value)
+	}
+
+	coords := make([]string, len(points))
+	for i, p := range points {
+		coords[i] = fmt.Sprintf("%.2f,%.2f", float64(i)*100/float64(len(points)-1), 40-float64(p.Value)*40/float64(top))
+	}
+
+	return strings.Join(coords, " ")
+}
+
+// chart is the server-rendered line of the points, labeled by the first and last month; screen readers read the
+// first and last value from its label.
+templ chart(points []point) {
+	{{ first, last := points[0], points[len(points)-1] }}
+	<figure class="flex flex-col gap-2">
+		<svg
+			viewBox="0 0 100 40"
+			preserveAspectRatio="none"
+			class="h-32 w-full overflow-visible border-b border-l border-line-soft"
+			role="img"
+			aria-label={ fmt.Sprintf("%s %s → %s %s", monthLabel(ctx, first.Month), prefs.Money(ctx, first.Value), monthLabel(ctx, last.Month), prefs.Money(ctx, last.Value)) }
+		>
+			<polyline points={ polyline(points) } class="fill-none stroke-primary stroke-2" vector-effect="non-scaling-stroke"></polyline>
+		</svg>
+		<figcaption class="flex justify-between text-2xs tracking-wider text-muted-foreground uppercase">
+			<span>{ monthLabel(ctx, first.Month) }</span>
+			<span class="tabular-nums normal-case text-foreground">{ prefs.Money(ctx, last.Value) }</span>
+			<span>{ monthLabel(ctx, last.Month) }</span>
+		</figcaption>
+	</figure>
+}
+
+templ holdingSheet(form holdingForm) {
+	@sheet.Form(sheet.Props{
+		Title:     l10n.T(ctx, style.IfElse(form.ID == "", "holdings.new", "holdings.edit")),
+		Action:    style.IfElse(form.ID == "", "/investments", "/investments/"+form.ID.String()),
+		DeleteURL: style.IfElse(form.ID == "", "", "/investments/"+form.ID.String()),
+		Confirm:   l10n.T(ctx, "holdings.confirm_delete"),
+		Error:     form.Errors["form"],
+	}) {
+		if len(form.Evolution) > 0 {
+			@chart(form.Evolution)
+		}
+		if form.Holding.ConnectionID == nil {
+			@valueField(form)
+		} else {
+			<p class="text-muted-foreground">{ l10n.T(ctx, "holdings.connected", prefs.Money(ctx, form.Holding.Value)) }</p>
+		}
+		@entry.NameField(form.Name, form.Errors["name"])
+	}
+}
+
+// valueField is the value of a new holding, or the new value of a manual one: empty keeps it, zero closes it.
+templ valueField(form holdingForm) {
+	@formfield.Hint("value", l10n.T(ctx, "field.amount"), style.IfElse(form.ID == "", "", l10n.T(ctx, "holdings.value_hint")), form.Errors["value"]) {
+		<div class="flex items-center gap-2">
+			<span class="text-xs text-muted-foreground">{ prefs.CurrencySymbol(ctx) }</span>
+			@input.Input(input.Props{ID: "value", Name: "value", Value: form.Value, Placeholder: prefs.Amount(ctx, form.Holding.Value), Required: form.ID == "", Mask: input.MaskMoney, Class: "tabular-nums", Attributes: formfield.AriaInvalid(form.Errors["value"], templ.Attributes{"inputmode": "numeric", "autocomplete": "off", "autofocus": true})})
+		</div>
+	}
+}

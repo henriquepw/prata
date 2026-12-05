@@ -1,0 +1,230 @@
+// Package holdingpage is the Investments screen: the account's holdings, the invested total and its evolution, and
+// the holding sheet.
+package holdingpage
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/henriquepw/prata/server/internal/l10n"
+	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
+	"github.com/henriquepw/prata/server/internal/web/prefs"
+	"github.com/henriquepw/prata/server/internal/web/session"
+	"github.com/henriquepw/prata/server/pkg/id"
+)
+
+// Page is the holdings' handlers: the Investments screen and its sheet.
+type Page struct {
+	db    *store.Store
+	shell layout.Func
+}
+
+// New returns the holdings page over db; shell reads the console chrome of an authenticated page, as web's shell does.
+func New(db *store.Store, shell layout.Func) Page {
+	return Page{db: db, shell: shell}
+}
+
+// holdingForm is the holding sheet: what the user typed, the stored holding when editing, its evolution, and an error
+// message per field name, "form" holding a rejected commit.
+type holdingForm struct {
+	ID        id.ID
+	Name      string
+	Value     string
+	Holding   store.Holding
+	Evolution []point
+	Errors    map[string]string
+}
+
+// point is the invested total, or a holding's value, on the last day of Month, or today in the current month.
+type point struct {
+	Month time.Time
+	Value int64
+}
+
+// Holdings is the Investments screen.
+func (p Page) Holdings(w http.ResponseWriter, r *http.Request) {
+	accountID := session.From(r.Context()).AccountID
+	holdings, err := p.db.Holdings(r.Context(), accountID)
+	if err != nil {
+		session.InternalError(w, "listing holdings", err)
+		return
+	}
+
+	values, err := p.db.HoldingValues(r.Context(), accountID, "")
+	if err != nil {
+		session.InternalError(w, "listing holding values", err)
+		return
+	}
+
+	s, ok := p.shell(w, r, "nav.investments")
+	if !ok {
+		return
+	}
+
+	session.Render(w, r, http.StatusOK, holdingsPage(s, open(holdings), evolution(values, s.Now)))
+}
+
+// NewSheet is the sheet of a new holding.
+func (p Page) NewSheet(w http.ResponseWriter, r *http.Request) {
+	session.Render(w, r, http.StatusOK, holdingSheet(holdingForm{}))
+}
+
+// Edit is the sheet of a holding, with its evolution.
+func (p Page) Edit(w http.ResponseWriter, r *http.Request) {
+	fm, ok := p.storedForm(w, r)
+	if !ok {
+		return
+	}
+
+	session.Render(w, r, http.StatusOK, holdingSheet(fm))
+}
+
+// Save creates the holding with its first value, or renames the one in the path and, when a value was typed and the
+// holding is manual, updates its value on today in the user's time zone. Zero closes a holding, so a new one needs more.
+func (p Page) Save(w http.ResponseWriter, r *http.Request) {
+	fm := holdingForm{Errors: map[string]string{}}
+	if r.PathValue("id") != "" {
+		var ok bool
+		if fm, ok = p.storedForm(w, r); !ok {
+			return
+		}
+	}
+
+	fm.Name, fm.Value = strings.TrimSpace(r.PostFormValue("name")), r.PostFormValue("value")
+	if fm.Name == "" {
+		fm.Errors["name"] = l10n.T(r.Context(), "form.error.name")
+	}
+
+	cents, ok := prefs.ParseAmount(r.Context(), fm.Value)
+	isNew := fm.ID == ""
+	if !ok || cents < 0 || isNew && cents == 0 {
+		fm.Errors["value"] = l10n.T(r.Context(), "holdings.error.value")
+	}
+
+	today := time.Now().In(session.Location(r)).Format(time.DateOnly)
+	holding := store.Change{Entity: "HOLDING", EntityID: fm.ID, Kind: store.KindUpdate, Fields: map[string]any{"name": fm.Name}}
+	if isNew {
+		holding.EntityID, holding.Kind = id.New(), store.KindCreate
+		session.Commit(p.db, w, r, fm.Errors, holdingSheet(fm), holding, store.NewHoldingValue(holding.EntityID, cents, today))
+		return
+	}
+
+	changes := []store.Change{holding}
+	if fm.Value != "" && fm.Holding.ConnectionID == nil && len(fm.Errors) == 0 {
+		value, err := p.db.HoldingValueChange(r.Context(), fm.ID, cents, today)
+		if err != nil {
+			session.InternalError(w, "reading holding value", err)
+			return
+		}
+
+		changes = append(changes, value)
+	}
+
+	session.Commit(p.db, w, r, fm.Errors, holdingSheet(fm), changes...)
+}
+
+// Delete tombstones the holding in the path and its whole history, which leaves the total in the past too.
+func (p Page) Delete(w http.ResponseWriter, r *http.Request) {
+	fm, ok := p.storedForm(w, r)
+	if !ok {
+		return
+	}
+
+	changes, err := p.db.HoldingDeletion(r.Context(), fm.ID)
+	if err != nil {
+		session.InternalError(w, "reading holding values", err)
+		return
+	}
+
+	session.Commit(p.db, w, r, fm.Errors, holdingSheet(fm), changes...)
+}
+
+// storedForm fills the sheet with the live holding in the path and its evolution, answering 404 when the account
+// has none.
+func (p Page) storedForm(w http.ResponseWriter, r *http.Request) (holdingForm, bool) {
+	accountID, holdingID := session.From(r.Context()).AccountID, id.ID(r.PathValue("id"))
+	holding, err := p.db.Holding(r.Context(), accountID, holdingID)
+	if errors.Is(err, store.ErrNotFound) {
+		http.NotFound(w, r)
+		return holdingForm{}, false
+	}
+
+	if err != nil {
+		session.InternalError(w, "reading holding", err)
+		return holdingForm{}, false
+	}
+
+	values, err := p.db.HoldingValues(r.Context(), accountID, holdingID)
+	if err != nil {
+		session.InternalError(w, "listing holding values", err)
+		return holdingForm{}, false
+	}
+
+	now := time.Now().In(session.Location(r))
+
+	return holdingForm{ID: holding.ID, Name: holding.Name, Holding: holding, Evolution: evolution(values, now), Errors: map[string]string{}}, true
+}
+
+// open keeps the holdings whose last value is not zero.
+func open(holdings []store.Holding) []store.Holding {
+	var kept []store.Holding
+	for _, holding := range holdings {
+		if holding.Value > 0 {
+			kept = append(kept, holding)
+		}
+	}
+
+	return kept
+}
+
+// total is the sum of the holdings' last values.
+func total(holdings []store.Holding) int64 {
+	var sum int64
+	for _, holding := range holdings {
+		sum += holding.Value
+	}
+
+	return sum
+}
+
+// isStale reports whether a manual holding has no value in the month of now.
+func isStale(holding store.Holding, now time.Time) bool {
+	return holding.ConnectionID == nil && holding.ValuedOn < now.Format("2006-01")
+}
+
+// evolution is one point per month, from the month of the first value to the month of now: the sum, over the
+// holdings, of the last value of each up to the month's last day, or up to today in the current month. values must
+// be sorted by date.
+func evolution(values []store.HoldingValue, now time.Time) []point {
+	if len(values) == 0 {
+		return nil
+	}
+
+	first, err := time.Parse(time.DateOnly, values[0].ValuedOn)
+	if err != nil {
+		return nil
+	}
+
+	today := now.Format(time.DateOnly)
+	last := map[id.ID]int64{}
+	var points []point
+	i := 0
+	for month := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, time.UTC); month.Format(time.DateOnly) <= today; month = month.AddDate(0, 1, 0) {
+		end := min(month.AddDate(0, 1, -1).Format(time.DateOnly), today)
+		for ; i < len(values) && values[i].ValuedOn <= end; i++ {
+			last[values[i].HoldingID] = values[i].Value
+		}
+
+		var sum int64
+		for _, value := range last {
+			sum += value
+		}
+
+		points = append(points, point{Month: month, Value: sum})
+	}
+
+	return points
+}

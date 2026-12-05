@@ -90,6 +90,14 @@ var tables = map[string]table{
 		"category_id": false, "kind": false, "amount": true, "description": false, "rule": false,
 		"start_at": false, "end_at": false, "created_at": false, "updated_at": false, "deleted_at": false,
 	}},
+	"HOLDING": {"holdings", map[string]bool{
+		"name": false, "connection_id": false, "external_id": false,
+		"created_at": false, "updated_at": false, "deleted_at": false,
+	}},
+	"HOLDING_VALUE": {"holding_values", map[string]bool{
+		"holding_id": false, "value": true, "valued_on": false,
+		"created_at": false, "updated_at": false, "deleted_at": false,
+	}},
 }
 
 // CommitOps is the only write path into the domain tables. In one transaction it records each op
@@ -596,14 +604,16 @@ func isRFC3339(value string) bool {
 
 // Snapshot is an account's domain state, tombstones included, as of Cursor.
 type Snapshot struct {
-	Categories   []map[string]any `json:"categories"`
-	Tags         []map[string]any `json:"tags"`
-	Transactions []map[string]any `json:"transactions"`
-	Recurrences  []map[string]any `json:"recurrences"`
-	Cursor       int64            `json:"cursor"`
+	Categories    []map[string]any `json:"categories"`
+	Tags          []map[string]any `json:"tags"`
+	Transactions  []map[string]any `json:"transactions"`
+	Recurrences   []map[string]any `json:"recurrences"`
+	Holdings      []map[string]any `json:"holdings"`
+	HoldingValues []map[string]any `json:"holding_values"`
+	Cursor        int64            `json:"cursor"`
 }
 
-// Snapshot reads the account's four domain tables and max seq in one transaction; it leaves the device cursor alone.
+// Snapshot reads the account's domain tables and max seq in one transaction; it leaves the device cursor alone.
 func (s *Store) Snapshot(ctx context.Context, actor Actor) (Snapshot, error) {
 	tx, err := s.BeginTxx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -621,7 +631,8 @@ func (s *Store) Snapshot(ctx context.Context, actor Actor) (Snapshot, error) {
 	for _, target := range []struct {
 		rows   *[]map[string]any
 		entity string
-	}{{&snapshot.Categories, "CATEGORY"}, {&snapshot.Tags, "TAG"}, {&snapshot.Transactions, "TRANSACTION"}, {&snapshot.Recurrences, "RECURRENCE"}} {
+	}{{&snapshot.Categories, "CATEGORY"}, {&snapshot.Tags, "TAG"}, {&snapshot.Transactions, "TRANSACTION"}, {&snapshot.Recurrences, "RECURRENCE"},
+		{&snapshot.Holdings, "HOLDING"}, {&snapshot.HoldingValues, "HOLDING_VALUE"}} {
 		query = "SELECT * FROM " + tables[target.entity].name + " WHERE account_id = ? ORDER BY id"
 		if *target.rows, err = selectRows(ctx, tx, query, actor.AccountID); err != nil {
 			return Snapshot{}, fmt.Errorf("reading %s rows: %w", target.entity, err)

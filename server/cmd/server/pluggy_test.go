@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -20,6 +21,8 @@ type fakePluggy struct {
 	dates      []string
 	item       map[string]any
 	itemServed bool
+	// investments is what GET /investments answers for pluggyItemID, one per page.
+	investments []map[string]any
 }
 
 const (
@@ -42,6 +45,18 @@ func newFakePluggy(t *testing.T) *fakePluggy {
 		}
 
 		writeJSON(w, http.StatusOK, map[string]string{"apiKey": pluggyAPIKey})
+	})
+
+	fake.handle("GET /investments", func(r *http.Request) (int, any) {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if r.URL.Query().Get("itemId") != pluggyItemID || page < 1 || page > len(fake.investments) {
+			return http.StatusOK, map[string]any{"page": page, "total": 0, "totalPages": len(fake.investments), "results": []any{}}
+		}
+
+		return http.StatusOK, map[string]any{"page": page, "total": len(fake.investments), "totalPages": len(fake.investments), "results": fake.investments[page-1 : page]}
 	})
 
 	fake.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

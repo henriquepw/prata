@@ -337,4 +337,20 @@ var en = map[string]string{
 	"devices.revoke":         "Revoke",
 	"devices.confirm_revoke": "revoke %s?",
 	"devices.revoke_yes":     "yes, revoke",
+
+	// Investments.
+	"nav.investments":         "Investments",
+	"launcher.new_holding":    "New holding",
+	"holdings.total":          "Total invested",
+	"holdings.evolution":      "Evolution",
+	"holdings.change":         "Change",
+	"holdings.stale":          "[outdated]",
+	"holdings.empty":          "no holdings yet",
+	"holdings.empty_hint":     "A holding is where part of your money is kept, such as a CDB, a Treasury bond or a brokerage account. Add the first one with today's value and update it once a month; holdings from connections show up on their own.",
+	"holdings.new":            "New holding",
+	"holdings.edit":           "Edit holding",
+	"holdings.value_hint":     "empty = keeps the value; 0 closes the holding",
+	"holdings.connected":      "Value of %s read from the connection.",
+	"holdings.error.value":    "Enter a value greater than zero.",
+	"holdings.confirm_delete": "delete this holding? It and its history disappear, from the past total too.",
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/components/pages/categorypage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/connectionpage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/devicepage"
+	"github.com/henriquepw/prata/server/internal/web/components/pages/holdingpage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/homepage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/recurrencepage"
 	"github.com/henriquepw/prata/server/internal/web/components/pages/settingpage"
@@ -50,6 +51,7 @@ type handler struct {
 	welcome         welcomepage.Page
 	connections     connectionpage.Page
 	devices         devicepage.Page
+	holdings        holdingpage.Page
 	settings        settingpage.Page
 }
 
@@ -65,6 +67,7 @@ func New(db *store.Store, isSignupAllowed bool, openFinance openfinance.Config) 
 	h.welcome = welcomepage.New(db)
 	h.connections = connectionpage.New(db, h.shell, openFinance)
 	h.devices = devicepage.New(db, h.shell)
+	h.holdings = holdingpage.New(db, h.shell)
 	h.settings = settingpage.New(db, openFinance)
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.FileServerFS(static))
@@ -121,6 +124,12 @@ func New(db *store.Store, isSignupAllowed bool, openFinance openfinance.Config) 
 	mux.Handle("POST /connections", h.requireSession(h.connections.Save))
 	mux.Handle("POST /connections/fetch", h.requireSession(h.connections.Fetch))
 	mux.Handle("DELETE /connections/{id}", h.requireSession(h.connections.Delete))
+	mux.Handle("GET /investments", h.requireSession(h.holdings.Holdings))
+	mux.Handle("GET /investments/new", h.requireSession(h.holdings.NewSheet))
+	mux.Handle("GET /investments/{id}", h.requireSession(h.holdings.Edit))
+	mux.Handle("POST /investments", h.requireSession(h.holdings.Save))
+	mux.Handle("POST /investments/{id}", h.requireSession(h.holdings.Save))
+	mux.Handle("DELETE /investments/{id}", h.requireSession(h.holdings.Delete))
 	mux.Handle("GET /devices", h.requireSession(h.devices.Devices))
 	mux.Handle("DELETE /devices/{id}", h.requireSession(h.devices.Revoke))
 	mux.Handle("GET /settings", h.requireSession(h.settings.Settings))

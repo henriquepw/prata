@@ -78,34 +78,51 @@ func (s *Store) AddConnection(ctx context.Context, userID, accountID id.ID, item
 	return nil
 }
 
-// DeleteConnection removes the user's Connection and its pending movements, keeping the confirmed and ignored ones. It
-// returns ErrNotFound when the user has no such Connection.
-func (s *Store) DeleteConnection(ctx context.Context, userID, id id.ID) error {
+// DeleteConnection removes the user's Connection and its pending movements, keeping the confirmed and ignored ones, and
+// turns its holdings into manual ones, history and all. It returns ErrNotFound when the user has no such Connection.
+func (s *Store) DeleteConnection(ctx context.Context, userID, connectionID id.ID) error {
 	tx, err := s.BeginTxx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("starting connection removal: %w", err)
 	}
 	defer tx.Rollback()
 
-	query := "DELETE FROM connections WHERE id = ? AND user_id = ?"
+	query := "DELETE FROM connections WHERE id = ? AND user_id = ? RETURNING account_id"
 
-	result, err := tx.ExecContext(ctx, query, id, userID)
+	var accountID id.ID
+	err = tx.GetContext(ctx, &accountID, query, connectionID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+
 	if err != nil {
 		return fmt.Errorf("deleting connection: %w", err)
 	}
 
-	n, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("counting deleted connections: %w", err)
-	}
-
-	if n == 0 {
-		return ErrNotFound
-	}
-
 	query = "DELETE FROM movements WHERE connection_id = ? AND status = 'PENDING'"
-	if _, err := tx.ExecContext(ctx, query, id); err != nil {
+	if _, err := tx.ExecContext(ctx, query, connectionID); err != nil {
 		return fmt.Errorf("deleting pending movements: %w", err)
+	}
+
+	query = "SELECT id FROM holdings WHERE connection_id = ? AND deleted_at IS NULL"
+
+	var holdingIDs []id.ID
+	if err := tx.SelectContext(ctx, &holdingIDs, query, connectionID); err != nil {
+		return fmt.Errorf("listing connection holdings: %w", err)
+	}
+
+	changes := make([]Change, len(holdingIDs))
+	for i, holdingID := range holdingIDs {
+		changes[i] = Change{Entity: "HOLDING", EntityID: holdingID, Kind: KindUpdate, Fields: map[string]any{"connection_id": nil}}
+	}
+
+	reason, err := commitChanges(ctx, tx, Session{UserID: userID, AccountID: accountID}, changes)
+	if err != nil {
+		return err
+	}
+
+	if reason != "" {
+		return fmt.Errorf("releasing connection holdings rejected: %s", reason)
 	}
 
 	return tx.Commit()
@@ -126,7 +143,7 @@ func (s *Store) FetchTargets(ctx context.Context, userID id.ID) ([]FetchTarget, 
 	query := `
 		SELECT id, user_id, account_id, item_id, institution, last_fetched_at
 		FROM connections
-		WHERE ? = '' OR user_id = ?
+		WHERE ? IS NULL OR user_id = ?
 		ORDER BY created_at, id
 	`
 

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -133,7 +134,7 @@ type Transaction struct {
 	OperationType string      `json:"operationType"`
 }
 
-// maxPages caps the pages of Transactions, so a cursor that never ends cannot loop forever.
+// maxPages caps the pages of Transactions and Investments, so a cursor that never ends cannot loop forever.
 const maxPages = 1000
 
 // Transactions lists the lines of the Account dated on or after dateFrom (YYYY-MM-DD), following the cursor
@@ -164,6 +165,40 @@ func (c Client) Transactions(ctx context.Context, apiKey, accountID, dateFrom st
 	}
 
 	return transactions, nil
+}
+
+// Investment is an investment of an Item. Balance is the literal Pluggy sends, in reais, net of fees and taxes; Status
+// is ACTIVE, PENDING, TOTAL_WITHDRAWAL or empty.
+type Investment struct {
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Balance  json.Number `json:"balance"`
+	Currency string      `json:"currencyCode"`
+	Status   string      `json:"status"`
+}
+
+// Investments lists the investments of the Item, page by page until the last one Pluggy reports.
+func (c Client) Investments(ctx context.Context, apiKey, itemID string) ([]Investment, error) {
+	var investments []Investment
+	for page, totalPages := 1, 1; page <= totalPages; page++ {
+		if page > maxPages {
+			return nil, fmt.Errorf("reading pluggy investments: more than %d pages", maxPages)
+		}
+
+		var body struct {
+			TotalPages int          `json:"totalPages"`
+			Results    []Investment `json:"results"`
+		}
+		query := url.Values{"itemId": {itemID}, "page": {strconv.Itoa(page)}}.Encode()
+		if err := c.getJSON(ctx, apiKey, "/investments?"+query, &body); err != nil {
+			return nil, fmt.Errorf("reading pluggy investments: %w", err)
+		}
+
+		investments = append(investments, body.Results...)
+		totalPages = body.TotalPages
+	}
+
+	return investments, nil
 }
 
 // statusError is the HTTP status of an answer that was not 200 OK.

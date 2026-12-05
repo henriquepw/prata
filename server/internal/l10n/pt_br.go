@@ -337,4 +337,20 @@ var ptBR = map[string]string{
 	"devices.revoke":         "Revogar",
 	"devices.confirm_revoke": "revogar %s?",
 	"devices.revoke_yes":     "sim, revogar",
+
+	// Investments.
+	"nav.investments":         "Investimentos",
+	"launcher.new_holding":    "Nova aplicação",
+	"holdings.total":          "Total investido",
+	"holdings.evolution":      "Evolução",
+	"holdings.change":         "Variação",
+	"holdings.stale":          "[desatualizada]",
+	"holdings.empty":          "nenhuma aplicação ainda",
+	"holdings.empty_hint":     "Uma aplicação é onde parte do seu dinheiro está guardado, como um CDB, um título do Tesouro ou uma corretora. Cadastre a primeira com o valor de hoje e atualize-a uma vez por mês; as aplicações das conexões aparecem sozinhas.",
+	"holdings.new":            "Nova aplicação",
+	"holdings.edit":           "Editar aplicação",
+	"holdings.value_hint":     "vazio = mantém o valor; 0 encerra a aplicação",
+	"holdings.connected":      "Valor de %s lido da conexão.",
+	"holdings.error.value":    "Informe um valor maior que zero.",
+	"holdings.confirm_delete": "excluir esta aplicação? Ela e o histórico dela somem, inclusive do total passado.",
 }

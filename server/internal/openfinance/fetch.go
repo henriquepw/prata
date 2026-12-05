@@ -39,9 +39,9 @@ type Fetcher struct {
 	Config
 }
 
-// Fetch stores the posted lines of every bank account of the user's Connections as pending Movements, or of every
-// Connection when userID is empty. A Connection that fails does not stop the others: the error is returned, joined, after
-// all were tried. It never makes a domain op.
+// Fetch stores the posted lines of every bank account of the user's Connections as pending Movements, and their
+// investments as holdings, or of every Connection when userID is empty. A Connection that fails does not stop the
+// others: the error is returned, joined, after all were tried. Only the holdings make domain ops (ADR 0006).
 func (f Fetcher) Fetch(ctx context.Context, userID id.ID, now time.Time) error {
 	targets, err := f.DB.FetchTargets(ctx, userID)
 	if err != nil {
@@ -104,10 +104,40 @@ func (f Fetcher) fetch(ctx context.Context, target store.FetchTarget, now time.T
 		return err
 	}
 
-	return f.DB.MarkFetched(ctx, target.ID, now)
+	// Marked before the investments, so an item without them still advances its movements.
+	if err := f.DB.MarkFetched(ctx, target.ID, now); err != nil {
+		return err
+	}
+
+	investments, err := f.Pluggy.Investments(ctx, apiKey, target.ItemID)
+	if err != nil {
+		return err
+	}
+
+	return f.DB.SyncConnectionHoldings(ctx, target, quotes(investments), now.Format(time.DateOnly))
 }
 
 var bankAccountKinds = map[string]string{"BANK": importfile.Checking, "CREDIT": importfile.Card}
+
+// quotes keeps the BRL investments that were not withdrawn, in cents; a withdrawn one is left out, so its holding closes,
+// and one whose balance does not read as cents is store.UnknownValue, so its holding stays as it is.
+func quotes(investments []pluggy.Investment) []store.Quote {
+	var kept []store.Quote
+	for _, investment := range investments {
+		if investment.Status == "TOTAL_WITHDRAWAL" || investment.Currency != "" && investment.Currency != importfile.CurrencyBRL {
+			continue
+		}
+
+		cents, ok := reaisToCents(string(investment.Balance))
+		if !ok || cents < 0 {
+			cents = store.UnknownValue
+		}
+
+		kept = append(kept, store.Quote{ExternalID: investment.ID, Name: investment.Name, Value: cents})
+	}
+
+	return kept
+}
 
 // dateFrom is the first day to read: the start of the month on the first fetch, then a week before the last one.
 func dateFrom(target store.FetchTarget, now time.Time) string {
