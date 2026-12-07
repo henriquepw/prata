@@ -36,11 +36,12 @@ type config struct {
 	isSignupAllowed bool
 	encryptionKey   string // encryptionKey encrypts the users' Pluggy credentials; empty turns Open Finance off.
 	pluggyURL       string
+	webhookSecret   string // webhookSecret is the header Pluggy sends on webhooks; empty turns the webhook off.
 }
 
 // openFinance is the instance's Open Finance setup, shared by the web routes and the fetch job.
 func (c config) openFinance() openfinance.Config {
-	return openfinance.Config{Key: c.encryptionKey, Pluggy: pluggy.Client{URL: c.pluggyURL}}
+	return openfinance.Config{Key: c.encryptionKey, Pluggy: pluggy.Client{URL: c.pluggyURL}, WebhookSecret: c.webhookSecret}
 }
 
 func main() {
@@ -155,6 +156,7 @@ func configFromEnv(env []string) config {
 		isSignupAllowed: strings.EqualFold(vars["PRATA_ALLOW_SIGNUP"], "true"),
 		encryptionKey:   vars["PRATA_ENCRYPTION_KEY"],
 		pluggyURL:       cmp.Or(vars["PRATA_PLUGGY_URL"], pluggy.DefaultURL),
+		webhookSecret:   vars["PRATA_PLUGGY_WH_SECRET"],
 	}
 }
 
@@ -162,6 +164,9 @@ func newHandler(db *store.Store, cfg config) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api.New(db, cfg.isSignupAllowed))
 	mux.Handle("/", web.New(db, cfg.isSignupAllowed, cfg.openFinance()))
+	if cfg.openFinance().Enabled() && cfg.webhookSecret != "" {
+		mux.HandleFunc("POST /pluggy/webhook", openfinance.Fetcher{DB: db, Config: cfg.openFinance()}.Webhook)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 		defer cancel()

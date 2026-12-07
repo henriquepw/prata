@@ -3,9 +3,15 @@ package openfinance
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
+	"net/http"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/henriquepw/prata/server/internal/store"
@@ -22,11 +28,15 @@ const overlap = 7 * 24 * time.Hour
 const cardPayment = "PAGAMENTO_FATURA"
 
 // Config is the instance's Open Finance setup: Key encrypts the users' Pluggy credentials, and an empty Key turns
-// the feature off.
+// the feature off. WebhookSecret is what Pluggy sends in the WebhookSecretHeader of every webhook.
 type Config struct {
-	Key    string
-	Pluggy pluggy.Client
+	Key           string
+	Pluggy        pluggy.Client
+	WebhookSecret string
 }
+
+// WebhookSecretHeader is the header set on the webhook in Pluggy, since Pluggy does not sign its webhooks.
+const WebhookSecretHeader = "X-Prata-Webhook-Secret"
 
 // Enabled reports whether Open Finance is on, that is, whether the instance has a Key.
 func (c Config) Enabled() bool {
@@ -48,6 +58,50 @@ func (f Fetcher) Fetch(ctx context.Context, userID id.ID, now time.Time) error {
 		return err
 	}
 
+	return f.fetchAll(ctx, targets, now)
+}
+
+// Webhook answers Pluggy's notice at once and fetches the Connections of the notified Item in the background,
+// since Pluggy wants the answer within seconds. Every event carries the itemId, so the event name is not read.
+func (f Fetcher) Webhook(w http.ResponseWriter, r *http.Request) {
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get(WebhookSecretHeader)), []byte(f.WebhookSecret)) != 1 {
+		http.Error(w, "invalid webhook secret", http.StatusUnauthorized)
+		return
+	}
+
+	var event struct {
+		ItemID string `json:"itemId"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&event); err != nil || event.ItemID == "" {
+		http.Error(w, "itemId is required", http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
+		defer cancel()
+
+		if err := f.fetchItem(ctx, event.ItemID, time.Now()); err != nil {
+			slog.Warn("fetching notified item", "item", event.ItemID, "error", err)
+		}
+	}()
+}
+
+func (f Fetcher) fetchItem(ctx context.Context, itemID string, now time.Time) error {
+	targets, err := f.DB.FetchTargets(ctx, "")
+	if err != nil {
+		return err
+	}
+
+	// ponytail: scans every Connection, query by item_id if instances grow large.
+	targets = slices.DeleteFunc(targets, func(t store.FetchTarget) bool { return t.ItemID != itemID })
+
+	return f.fetchAll(ctx, targets, now)
+}
+
+func (f Fetcher) fetchAll(ctx context.Context, targets []store.FetchTarget, now time.Time) error {
 	var errs []error
 	for _, target := range targets {
 		if err := f.fetch(ctx, target, now); err != nil {
@@ -58,7 +112,14 @@ func (f Fetcher) Fetch(ctx context.Context, userID id.ID, now time.Time) error {
 	return errors.Join(errs...)
 }
 
+// fetching serializes fetches, so a burst of webhooks, the ticker and "fetch now" never sync the same holdings at once.
+// ponytail: global lock, per-Connection locks if many users fetch at the same time.
+var fetching sync.Mutex
+
 func (f Fetcher) fetch(ctx context.Context, target store.FetchTarget, now time.Time) error {
+	fetching.Lock()
+	defer fetching.Unlock()
+
 	credentials, err := f.DB.PluggyCredentials(ctx, f.Key, target.UserID)
 	if err != nil {
 		return fmt.Errorf("reading credentials: %w", err)

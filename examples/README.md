@@ -18,6 +18,7 @@ docker compose up -d
 | `PRATA_ADDR` | `:8080` | Endereço em que o servidor escuta. |
 | `PRATA_ALLOW_SIGNUP` | `false` | `true` permite criar contas. |
 | `PRATA_ENCRYPTION_KEY` | vazio | Habilita o Open Finance; cifra as credenciais da Pluggy. |
+| `PRATA_PLUGGY_WH_SECRET` | vazio | Habilita `POST /pluggy/webhook`; a Pluggy envia o valor no header `X-Prata-Webhook-Secret`. |
 | `PRATA_PLUGGY_URL` | `https://api.pluggy.ai` | Endereço da API da Pluggy. |
 
 O tempo de vida das sessões não é configurável.

@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/henriquepw/prata/server/internal/openfinance"
 )
 
 const (
@@ -373,4 +376,44 @@ func TestFetch_AccountMatesDoNotSeeOrReviewTheConnectionsMovements(t *testing.T)
 	mate.submit(http.MethodPost, "/movements/ignore", url.Values{"id": {w.movementID("Farmácia")}})
 
 	w.assertBody("/connections", "Padaria", "Farmácia")
+}
+
+func TestFetch_PluggyWebhookFetchesTheNotifiedItem(t *testing.T) {
+	fake := newFakePluggy(t)
+	fake.serveItem(pluggyItem("Pluggy Bank", "UPDATED", "SUCCESS"))
+	cfg := fake.config()
+	cfg.webhookSecret = "segredo-do-webhook"
+	w := newWebClientWith(t, cfg)
+	w.withCredentials()
+	fake.serveAccounts(pluggyAccount(pluggyBankAccountID, "BANK", "Conta Corrente"))
+	fake.serveTransactions(pluggyBankAccountID, []map[string]any{})
+	w.connect(pluggyItemID)
+
+	created := `{"event":"transactions/created","itemId":"` + pluggyItemID + `"}`
+	if got := w.submitJSON("/pluggy/webhook", "outro-segredo", created); got != http.StatusUnauthorized {
+		t.Errorf("webhook with a wrong secret status = %d, want %d", got, http.StatusUnauthorized)
+	}
+
+	if got := w.submitJSON("/pluggy/webhook", cfg.webhookSecret, created); got != http.StatusAccepted {
+		t.Fatalf("webhook status = %d, want %d", got, http.StatusAccepted)
+	}
+
+	for deadline := time.Now().Add(5 * time.Second); len(fake.dateFroms()) < 2; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("transactions requests = %d, want a second one from the webhook", len(fake.dateFroms()))
+		}
+	}
+
+	if got := w.submitJSON("/pluggy/webhook", cfg.webhookSecret, `{"event":"item/updated"}`); got != http.StatusBadRequest {
+		t.Errorf("webhook without itemId status = %d, want %d", got, http.StatusBadRequest)
+	}
+}
+
+func (w *webClient) submitJSON(path, secret, body string) int {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set(openfinance.WebhookSecretHeader, secret)
+	response := httptest.NewRecorder()
+	w.handler.ServeHTTP(response, req)
+
+	return response.Code
 }
