@@ -217,22 +217,16 @@
   .panel,
   .kpi {
     --cc: var(--line-strong);
+    --cl: --spacing(3);
     position: relative;
     transition: --cc var(--snap) var(--ease);
     animation: enter-up var(--move) var(--ease) both;
     animation-delay: calc(var(--i, sibling-index() - 1) * 30ms);
   }
 
-  .panel {
-    --cl: --spacing(3);
-  }
-
-  .kpi {
-    --cl: --spacing(1.5);
-  }
-
   .panel:hover,
-  .panel:focus-within {
+  .panel:focus-within,
+  .kpi:hover {
     --cc: var(--primary);
   }
 

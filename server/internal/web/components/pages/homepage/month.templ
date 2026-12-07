@@ -125,7 +125,7 @@ templ monthSwap(s layout.Props, page month) {
 
 // monthBar is "‹ November 2026 ›", with "[this month]" away from it and the [ ] keys on the right.
 templ monthBar(page month) {
-	<div id="month-bar" class="mb-5 flex items-center justify-between gap-4">
+	<div id="month-bar" class="flex items-center justify-between gap-4">
 		<div class="flex items-center gap-2">
 			<a href={ templ.SafeURL(monthURL(monthOffset(page.Month, -1), page.Filter.ID)) } class={ style.TextAction } data-key="[" aria-label={ l10n.T(ctx, "month.previous") }>‹</a>
 			<span class="min-w-38 text-center tracking-widest uppercase">{ l10n.T(ctx, "month.year", l10n.T(ctx, "month."+page.Month.Month().String()), page.Month.Year()) }</span>

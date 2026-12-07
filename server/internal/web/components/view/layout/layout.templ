@@ -200,6 +200,7 @@ templ Document(title string) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title } · Prata</title>
+			<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='oklch(0.145 0 0)'/><rect x='4' y='4' width='8' height='8' fill='oklch(0.473 0.137 46.201)'/></svg>"/>
 			@HeadScript()
 			@panel.DecodeScript()
 			@budget.Script()
@@ -256,7 +257,7 @@ templ Layout(s Props) {
 							><span class="w-8 flex-none text-muted-foreground group-hover:text-inherit">{ fmt.Sprintf("%02d", i+1) }</span>{ l10n.T(ctx, item.Label) }</a>
 						}
 					</nav>
-					<main class="min-w-0 flex-1 overflow-auto px-4 pt-8 pb-10 @max-2xl/console:px-3">
+					<main class="flex min-w-0 flex-1 flex-col gap-5 overflow-auto px-4 pt-8 pb-10 @max-2xl/console:px-3">
 						{ children... }
 					</main>
 				</div>
