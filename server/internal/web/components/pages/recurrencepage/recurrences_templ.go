@@ -76,11 +76,11 @@ func recurrencesPage(s layout.Props, recurrences []store.Recurrence, sort table.
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = panel.Kpi(l10n.T(ctx, "month.income"), prefs.Money(ctx, total(recurrences, "INCOME"))).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = panel.Kpi(l10n.T(ctx, "month.income"), prefs.Money(ctx, total(recurrences, "INCOME")), "text-positive").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = panel.Kpi(l10n.T(ctx, "month.outcome"), prefs.Money(ctx, -total(recurrences, "OUTCOME"))).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = panel.Kpi(l10n.T(ctx, "month.outcome"), prefs.Money(ctx, -total(recurrences, "OUTCOME")), "text-destructive").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

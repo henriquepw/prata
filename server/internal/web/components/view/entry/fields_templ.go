@@ -92,7 +92,7 @@ func KindChoice(value, message string) templ.Component {
 // KindClass is the color of an amount of kind: cat-green for INCOME, destructive for OUTCOME.
 func KindClass(kind string) string {
 	if kind == "INCOME" {
-		return "text-cat-green"
+		return "text-positive"
 	}
 
 	return "text-destructive"

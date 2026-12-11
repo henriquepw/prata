@@ -83,7 +83,7 @@ templ holdingsPage(s layout.Props, holdings []store.Holding, points []point, sor
 // change is the variation since the previous value, with its sign and color.
 templ change(cents int64) {
 	if cents > 0 {
-		<span class="text-cat-green">+{ prefs.Money(ctx, cents) }</span>
+		<span class="text-positive">+{ prefs.Money(ctx, cents) }</span>
 	} else if cents < 0 {
 		<span class="text-destructive">{ prefs.Money(ctx, cents) }</span>
 	} else {

@@ -37,8 +37,8 @@ templ recurrencesPage(s layout.Props, recurrences []store.Recurrence, sort table
 	@layout.Layout(s) {
 		if len(recurrences) > 0 {
 			<div class="flex flex-wrap gap-3">
-				@panel.Kpi(l10n.T(ctx, "month.income"), prefs.Money(ctx, total(recurrences, "INCOME")))
-				@panel.Kpi(l10n.T(ctx, "month.outcome"), prefs.Money(ctx, -total(recurrences, "OUTCOME")))
+				@panel.Kpi(l10n.T(ctx, "month.income"), prefs.Money(ctx, total(recurrences, "INCOME")), "text-positive")
+				@panel.Kpi(l10n.T(ctx, "month.outcome"), prefs.Money(ctx, -total(recurrences, "OUTCOME")), "text-destructive")
 			</div>
 		}
 		@panel.Panel(l10n.T(ctx, "nav.recurrences"), "", sheet.NewAction("/recurrences/new")) {

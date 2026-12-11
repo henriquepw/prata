@@ -1,5 +1,7 @@
 package panel
 
+import "github.com/henriquepw/prata/server/internal/web/components/ui/style"
+
 // DecodeScript scrambles every [data-decode] (panel titles and KPI values) into the text it was rendered with within
 // 300ms; digits stay digits and letters stay letters. KPI values decode on load and after any htmx swap, panel titles
 // ([data-decode=title]) only on load and when a boosted navigation swaps the whole screen. Reduced motion leaves the
@@ -53,9 +55,11 @@ templ Panel(title, class string, action templ.Component) {
 	</section>
 }
 
+type KpiVariant string
+
 // Kpi is a loose KPI box: the decoded value over its label.
-templ Kpi(label, value string) {
-	<div class="kpi min-w-fit flex-1 border border-line-soft px-2 pt-5 pb-4 text-center">
+templ Kpi(label, value string, class ...any) {
+	<div class={ style.CN("kpi min-w-fit flex-1 border border-line-soft px-2 pt-5 pb-4 text-center", class) }>
 		<div class="text-2xl font-semibold text-nowrap tabular-nums">
 			@decoded(value, "value")
 		</div>
