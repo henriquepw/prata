@@ -25,7 +25,7 @@ type tagForm struct {
 	Errors  map[string]string
 }
 
-templ tagsPage(s layout.Props, tags []store.Tag) {
+templ tagsPage(s layout.Props, tags []store.Tag, sort table.Sort) {
 	{{ loc := s.Now.Location() }}
 	@layout.Layout(s) {
 		@panel.Panel(l10n.T(ctx, "nav.tags"), "", sheet.NewAction("/tags/new")) {
@@ -35,10 +35,10 @@ templ tagsPage(s layout.Props, tags []store.Tag) {
 				@table.Table() {
 					@table.Header() {
 						@table.Row() {
-							@table.Head(table.HeadProps{Class: "w-full"}) {
+							@table.Head(table.HeadProps{Class: "w-full", SortKey: "name", Sort: sort}) {
 								{ l10n.T(ctx, "field.name") }
 							}
-							@table.Head(table.HeadProps{Class: "text-right"}) {
+							@table.Head(table.HeadProps{Class: "text-right", SortKey: "period", Sort: sort}) {
 								{ l10n.T(ctx, "tags.period") }
 							}
 						}

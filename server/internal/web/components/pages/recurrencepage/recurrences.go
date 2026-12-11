@@ -4,6 +4,7 @@ package recurrencepage
 import (
 	"context"
 	"errors"
+	"cmp"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/form"
 	"github.com/henriquepw/prata/server/internal/web/prefs"
@@ -23,6 +25,22 @@ const monthlyPrefix = "MONTHLY:"
 // monthlyRule is the rule of a recurrence on the given day of every month.
 func monthlyRule(day int) string {
 	return monthlyPrefix + strconv.Itoa(day)
+}
+
+// recurrenceOrder is how the Recurrences table sorts by each column.
+var recurrenceOrder = map[string]func(a, b store.Recurrence) int{
+	"description": func(a, b store.Recurrence) int {
+		return table.CompareText(form.OrEmpty(a.Description), form.OrEmpty(b.Description))
+	},
+	"day": func(a, b store.Recurrence) int {
+		x, _ := strconv.Atoi(ruleDay(a.Rule))
+		y, _ := strconv.Atoi(ruleDay(b.Rule))
+
+		return cmp.Compare(x, y)
+	},
+	"amount": func(a, b store.Recurrence) int {
+		return cmp.Compare(form.Signed(a.Kind, a.Amount), form.Signed(b.Kind, b.Amount))
+	},
 }
 
 // ruleDay is the day of a "MONTHLY:<day>" rule.
@@ -61,7 +79,10 @@ func (p Page) Recurrences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session.Render(w, r, http.StatusOK, recurrencesPage(s, recurrences))
+	sort := table.NewSort(r.URL.Query(), "day")
+	table.Apply(sort, recurrences, recurrenceOrder)
+
+	session.Render(w, r, http.StatusOK, recurrencesPage(s, recurrences, sort))
 }
 
 // NewSheet is the sheet of a new recurrence.
@@ -184,6 +205,18 @@ func storedRecurrenceForm(ctx context.Context, recurrence store.Recurrence, cate
 	}
 
 	return fm
+}
+
+// total sums the amounts of the recurrences of kind.
+func total(recurrences []store.Recurrence, kind string) int64 {
+	var sum int64
+	for _, recurrence := range recurrences {
+		if recurrence.Kind == kind {
+			sum += recurrence.Amount
+		}
+	}
+
+	return sum
 }
 
 // recurrence reads the live recurrence in the path, answering 404 when the account has none.

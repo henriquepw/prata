@@ -101,16 +101,16 @@ templ connectionsPanel(view connectionsView, loc *time.Location) {
 			@table.Table() {
 				@table.Header() {
 					@table.Row() {
-						@table.Head(table.HeadProps{Class: "w-full"}) {
+						@table.Head(table.HeadProps{Class: "w-full", SortKey: "institution", Sort: view.ConnectionSort}) {
 							{ l10n.T(ctx, "connections.institution") }
 						}
-						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
+						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden", SortKey: "account", Sort: view.ConnectionSort}) {
 							{ l10n.T(ctx, "movements.account") }
 						}
-						@table.Head() {
+						@table.Head(table.HeadProps{SortKey: "last_update", Sort: view.ConnectionSort}) {
 							{ l10n.T(ctx, "connections.last_update") }
 						}
-						@table.Head() {
+						@table.Head(table.HeadProps{SortKey: "state", Sort: view.ConnectionSort}) {
 							{ l10n.T(ctx, "connections.state") }
 						}
 						@table.Head()

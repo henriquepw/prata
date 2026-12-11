@@ -3,6 +3,7 @@
 package holdingpage
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 	"github.com/henriquepw/prata/server/internal/web/session"
@@ -44,6 +46,22 @@ type point struct {
 	Value int64
 }
 
+// holdingOrder is how the Investments table sorts by each column; a holding with one value has no change.
+var holdingOrder = map[string]func(a, b store.Holding) int{
+	"name":   func(a, b store.Holding) int { return table.CompareText(a.Name, b.Name) },
+	"change": func(a, b store.Holding) int { return cmp.Compare(holdingChange(a), holdingChange(b)) },
+	"amount": func(a, b store.Holding) int { return cmp.Compare(a.Value, b.Value) },
+}
+
+// holdingChange is the holding's change since its previous value, zero without one.
+func holdingChange(h store.Holding) int64 {
+	if h.Previous == nil {
+		return 0
+	}
+
+	return h.Value - *h.Previous
+}
+
 // Holdings is the Investments screen.
 func (p Page) Holdings(w http.ResponseWriter, r *http.Request) {
 	accountID := session.From(r.Context()).AccountID
@@ -64,7 +82,11 @@ func (p Page) Holdings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session.Render(w, r, http.StatusOK, holdingsPage(s, open(holdings), evolution(values, s.Now)))
+	sort := table.NewSort(r.URL.Query(), "name")
+	kept := open(holdings)
+	table.Apply(sort, kept, holdingOrder)
+
+	session.Render(w, r, http.StatusOK, holdingsPage(s, kept, evolution(values, s.Now), sort))
 }
 
 // NewSheet is the sheet of a new holding.

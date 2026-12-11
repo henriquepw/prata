@@ -136,3 +136,28 @@ func TestWebRecurrences_EditAfterCategoryDeletedKeepsTheDefaultCategory(t *testi
 		t.Errorf("ops after editing the day = %+v, want one UPDATE with only rule and updated_at", ops)
 	}
 }
+
+func TestWebRecurrences_SortsByTheQueryAndByDayByDefault(t *testing.T) {
+	w := newWebClient(t)
+	w.mustSubmit(http.MethodPost, "/recurrences", recurrenceForm("Aluguel", "OUTCOME", "1500", "", "20", "2026-01-01", ""))
+	w.mustSubmit(http.MethodPost, "/recurrences", recurrenceForm("Salário", "INCOME", "5000", "", "5", "2026-01-01", ""))
+	w.mustSubmit(http.MethodPost, "/recurrences", recurrenceForm("Internet", "OUTCOME", "100", "", "10", "2026-01-01", ""))
+
+	for query, want := range map[string][]string{
+		"":                  {"Salário", "Internet", "Aluguel"},
+		"?sort=-day":        {"Aluguel", "Internet", "Salário"},
+		"?sort=description": {"Aluguel", "Internet", "Salário"},
+		"?sort=amount":      {"Aluguel", "Internet", "Salário"},
+		"?sort=-amount":     {"Salário", "Internet", "Aluguel"},
+	} {
+		body := get(w.handler, "/recurrences"+query, w.cookie).Body.String()
+		first, second, third := strings.Index(body, want[0]), strings.Index(body, want[1]), strings.Index(body, want[2])
+		if first < 0 || first > second || second > third {
+			t.Errorf("GET /recurrences%s orders %v wrong", query, want)
+		}
+	}
+
+	if body := get(w.handler, "/recurrences", w.cookie).Body.String(); !strings.Contains(body, `aria-sort="ascending"`) || !strings.Contains(body, `href="?sort=-day"`) {
+		t.Errorf("default page lacks the day column sorted ascending, linking to descending")
+	}
+}

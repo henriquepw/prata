@@ -3,6 +3,7 @@
 package connectionpage
 
 import (
+	"cmp"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -13,7 +14,9 @@ import (
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/openfinance"
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
+	"github.com/henriquepw/prata/server/internal/web/form"
 	"github.com/henriquepw/prata/server/internal/web/session"
 	"github.com/henriquepw/prata/server/pkg/id"
 	"github.com/henriquepw/prata/server/pkg/pluggy"
@@ -44,6 +47,8 @@ type connectionsView struct {
 	Occurrences    []layout.Occurrence
 	Summary        string
 	Error          string
+	ConnectionSort table.Sort
+	MovementSort   table.Sort
 }
 
 // connectionForm is the "new connections" sheet: the Item ids as typed, one per line, and an error message per field
@@ -51,6 +56,29 @@ type connectionsView struct {
 type connectionForm struct {
 	ItemIDs string
 	Errors  map[string]string
+}
+
+// connectionOrder is how the Connections table sorts by each column.
+var connectionOrder = map[string]func(a, b store.Connection) int{
+	"institution": func(a, b store.Connection) int { return table.CompareText(a.Institution, b.Institution) },
+	"account":     func(a, b store.Connection) int { return table.CompareText(a.AccountName, b.AccountName) },
+	"last_update": func(a, b store.Connection) int {
+		return strings.Compare(a.LastUpdatedAt.String, b.LastUpdatedAt.String)
+	},
+	"state": func(a, b store.Connection) int { return strings.Compare(a.Status, b.Status) },
+}
+
+// movementOrder is how the pending movements table sorts by each column.
+var movementOrder = map[string]func(a, b store.Movement) int{
+	"date":        func(a, b store.Movement) int { return strings.Compare(a.OccurredAt, b.OccurredAt) },
+	"description": func(a, b store.Movement) int { return table.CompareText(a.Description, b.Description) },
+	"amount": func(a, b store.Movement) int {
+		return cmp.Compare(form.Signed(a.Kind, a.Amount), form.Signed(b.Kind, b.Amount))
+	},
+	"kind": func(a, b store.Movement) int { return strings.Compare(a.Kind, b.Kind) },
+	"bank_account": func(a, b store.Movement) int {
+		return table.CompareText(a.Institution+a.BankAccount, b.Institution+b.BankAccount)
+	},
 }
 
 // Connections is the Connections screen.
@@ -81,6 +109,11 @@ func (p Page) render(w http.ResponseWriter, r *http.Request, status int, view co
 		session.InternalError(w, "listing pending occurrences", err)
 		return
 	}
+
+	view.ConnectionSort = table.Sort{Query: r.URL.Query(), Param: "connections"}
+	view.MovementSort = table.NewSort(r.URL.Query(), "-date")
+	table.Apply(view.ConnectionSort, view.Connections, connectionOrder)
+	table.Apply(view.MovementSort, view.Movements, movementOrder)
 
 	s, ok := p.shell(w, r, "nav.connections")
 	if !ok {

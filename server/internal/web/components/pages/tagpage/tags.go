@@ -9,6 +9,7 @@ import (
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/form"
 	"github.com/henriquepw/prata/server/internal/web/prefs"
@@ -20,6 +21,12 @@ import (
 type Page struct {
 	db    *store.Store
 	shell layout.Func
+}
+
+// tagOrder is how the Tags table sorts by each column.
+var tagOrder = map[string]func(a, b store.Tag) int{
+	"name":   func(a, b store.Tag) int { return table.CompareText(a.Name, b.Name) },
+	"period": func(a, b store.Tag) int { return strings.Compare(a.StartAt, b.StartAt) },
 }
 
 // New returns the tags page over db; shell reads the console chrome of an authenticated page, as web's shell does.
@@ -40,7 +47,10 @@ func (p Page) Tags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session.Render(w, r, http.StatusOK, tagsPage(s, tags))
+	sort := table.NewSort(r.URL.Query(), "-period")
+	table.Apply(sort, tags, tagOrder)
+
+	session.Render(w, r, http.StatusOK, tagsPage(s, tags, sort))
 }
 
 // NewSheet is the sheet of a new tag.

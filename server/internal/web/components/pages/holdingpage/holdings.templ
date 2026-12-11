@@ -21,7 +21,7 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 )
 
-templ holdingsPage(s layout.Props, holdings []store.Holding, points []point) {
+templ holdingsPage(s layout.Props, holdings []store.Holding, points []point, sort table.Sort) {
 	@layout.Layout(s) {
 		if len(holdings) > 0 {
 			<div class="flex flex-wrap gap-3">
@@ -41,13 +41,13 @@ templ holdingsPage(s layout.Props, holdings []store.Holding, points []point) {
 				@table.Table() {
 					@table.Header() {
 						@table.Row() {
-							@table.Head(table.HeadProps{Class: "w-full"}) {
+							@table.Head(table.HeadProps{Class: "w-full", SortKey: "name", Sort: sort}) {
 								{ l10n.T(ctx, "field.name") }
 							}
-							@table.Head(table.HeadProps{Class: "text-right"}) {
+							@table.Head(table.HeadProps{Class: "text-right", SortKey: "change", Sort: sort}) {
 								{ l10n.T(ctx, "holdings.change") }
 							}
-							@table.Head(table.HeadProps{Class: "text-right"}) {
+							@table.Head(table.HeadProps{Class: "text-right", SortKey: "amount", Sort: sort}) {
 								{ l10n.T(ctx, "field.amount") }
 							}
 						}

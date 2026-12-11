@@ -36,6 +36,9 @@ type HeadProps struct {
 	ID         string
 	Class      string
 	Attributes templ.Attributes
+	// SortKey makes the column a link that orders the table by it through Sort.
+	SortKey string
+	Sort    Sort
 }
 
 type CellProps struct {
@@ -153,10 +156,19 @@ templ Head(props ...HeadProps) {
 			id={ p.ID }
 		}
 		data-slot="table-head"
-		class={ style.CN("text-muted-foreground h-10 px-2 text-left align-middle text-2xs font-normal uppercase tracking-widest whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&:has([data-slot=checkbox])]:pr-0", p.Class) }
+		if p.SortKey != "" {
+			aria-sort={ p.Sort.aria(p.SortKey) }
+		}
+		class={ style.CN("group text-muted-foreground h-10 px-2 text-left align-middle text-2xs font-normal uppercase tracking-widest whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&:has([data-slot=checkbox])]:pr-0", p.Class) }
 		{ p.Attributes... }
 	>
-		{ children... }
+		if p.SortKey != "" {
+			<a href={ templ.SafeURL(p.Sort.Href(p.SortKey)) } class="cursor-pointer uppercase tracking-widest outline-none transition-colors hover:text-foreground focus-visible:text-primary after:ml-1 group-aria-[sort=ascending]:after:content-['↑'] group-aria-[sort=descending]:after:content-['↓']">
+				{ children... }
+			</a>
+		} else {
+			{ children... }
+		}
 	</th>
 }
 
@@ -195,3 +207,4 @@ templ Caption(props ...CaptionProps) {
 		{ children... }
 	</caption>
 }
+

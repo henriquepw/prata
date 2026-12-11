@@ -15,18 +15,18 @@ import (
 )
 
 // devicesPage lays the Dispositivos panel beside the activity log, or over it on mobile.
-templ devicesPage(s layout.Props, devices []store.Device, activity []store.Activity) {
+templ devicesPage(s layout.Props, devices []store.Device, activity []store.Activity, sort table.Sort) {
 	{{ loc := s.Now.Location() }}
 	@layout.Layout(s) {
 		<div class="flex flex-wrap gap-x-4 gap-y-5">
-			@devicesPanel(devices, loc)
+			@devicesPanel(devices, loc, sort)
 			@activityLog(activity, loc)
 		</div>
 	}
 }
 
 // devicesPanel lists the keyed devices, each with its revoke button.
-templ devicesPanel(devices []store.Device, loc *time.Location) {
+templ devicesPanel(devices []store.Device, loc *time.Location, sort table.Sort) {
 	@panel.Panel(l10n.T(ctx, "nav.devices"), "min-w-0 grow-3 basis-101", nil) {
 		if len(devices) == 0 {
 			@empty.Empty(l10n.T(ctx, "devices.empty"))
@@ -34,13 +34,13 @@ templ devicesPanel(devices []store.Device, loc *time.Location) {
 			@table.Table() {
 				@table.Header() {
 					@table.Row() {
-						@table.Head(table.HeadProps{Class: "w-full"}) {
+						@table.Head(table.HeadProps{Class: "w-full", SortKey: "name", Sort: sort}) {
 							{ l10n.T(ctx, "field.name") }
 						}
-						@table.Head() {
+						@table.Head(table.HeadProps{SortKey: "last_seen", Sort: sort}) {
 							{ l10n.T(ctx, "devices.last_seen") }
 						}
-						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
+						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden", SortKey: "created", Sort: sort}) {
 							{ l10n.T(ctx, "devices.created_at") }
 						}
 						@table.Head()

@@ -4,8 +4,10 @@ package devicepage
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/henriquepw/prata/server/internal/store"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/table"
 	"github.com/henriquepw/prata/server/internal/web/components/view/layout"
 	"github.com/henriquepw/prata/server/internal/web/session"
 	"github.com/henriquepw/prata/server/pkg/id"
@@ -15,6 +17,13 @@ import (
 type Page struct {
 	db    *store.Store
 	shell layout.Func
+}
+
+// deviceOrder is how the Devices table sorts by each column.
+var deviceOrder = map[string]func(a, b store.Device) int{
+	"name":      func(a, b store.Device) int { return table.CompareText(a.Name, b.Name) },
+	"last_seen": func(a, b store.Device) int { return strings.Compare(a.LastSeenAt, b.LastSeenAt) },
+	"created":   func(a, b store.Device) int { return strings.Compare(a.CreatedAt, b.CreatedAt) },
 }
 
 // New returns the devices page over db; shell reads the console chrome of an authenticated page, as web's shell does.
@@ -41,7 +50,10 @@ func (p Page) Devices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session.Render(w, r, http.StatusOK, devicesPage(s, devices, activity))
+	sort := table.NewSort(r.URL.Query(), "-created")
+	table.Apply(sort, devices, deviceOrder)
+
+	session.Render(w, r, http.StatusOK, devicesPage(s, devices, activity, sort))
 }
 
 // Revoke revokes the account's device.

@@ -99,22 +99,22 @@ templ movementsPanel(view connectionsView) {
 						@table.Head() {
 							@checkbox.Checkbox(checkbox.Props{Form: "batch", Attributes: templ.Attributes{"aria-label": l10n.T(ctx, "movements.select_all"), "onchange": templ.JSUnsafeFuncCall(selectAll)}})
 						}
-						@table.Head() {
+						@table.Head(table.HeadProps{SortKey: "date", Sort: view.MovementSort}) {
 							{ l10n.T(ctx, "field.date") }
 						}
-						@table.Head(table.HeadProps{Class: "w-full"}) {
+						@table.Head(table.HeadProps{Class: "w-full", SortKey: "description", Sort: view.MovementSort}) {
 							{ l10n.T(ctx, "field.description") }
 						}
-						@table.Head(table.HeadProps{Class: "text-right"}) {
+						@table.Head(table.HeadProps{Class: "text-right", SortKey: "amount", Sort: view.MovementSort}) {
 							{ l10n.T(ctx, "field.amount") }
 						}
-						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
+						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden", SortKey: "kind", Sort: view.MovementSort}) {
 							{ l10n.T(ctx, "kind.label") }
 						}
 						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
 							{ l10n.T(ctx, "field.category") }
 						}
-						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden"}) {
+						@table.Head(table.HeadProps{Class: "@max-2xl/console:hidden", SortKey: "bank_account", Sort: view.MovementSort}) {
 							{ l10n.T(ctx, "movements.bank_account") }
 						}
 						@table.Head() {
