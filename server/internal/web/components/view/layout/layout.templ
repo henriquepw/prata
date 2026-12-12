@@ -203,7 +203,10 @@ templ Document(title string) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title } · Prata</title>
-			<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='oklch(0.145 0 0)'/><rect x='4' y='4' width='8' height='8' fill='oklch(0.473 0.137 46.201)'/></svg>"/>
+			<link rel="icon" href="/static/icon.svg"/>
+			<link rel="manifest" href="/static/manifest.json"/>
+			<link rel="apple-touch-icon" href="/static/icon-192.png"/>
+			<meta name="theme-color" content="#0a0a0a"/>
 			@HeadScript()
 			@panel.DecodeScript()
 			@budget.Script()

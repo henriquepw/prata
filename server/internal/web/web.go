@@ -32,9 +32,9 @@ import (
 )
 
 //go:generate go tool templ generate -path ../..
-//go:generate tailwindcss -i static/globals.css -o static/app.css --minify
+//go:generate ../../../.bin/tailwindcss -i static/globals.css -o static/app.css --minify
 
-//go:embed static/app.css static/htmx.min.js static/fonts/GeistMono-Variable.woff2
+//go:embed static/app.css static/htmx.min.js static/alpine.min.js static/manifest.json static/icon.svg static/icon-192.png static/icon-512.png static/fonts/GeistMono-Variable.woff2
 var static embed.FS
 
 const sessionCookie = "session"
