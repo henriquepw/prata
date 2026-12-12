@@ -16,7 +16,7 @@ import (
 templ welcomePage(form budget.Form, mode string) {
 	@layout.Document(l10n.T(ctx, "welcome.title")) {
 		@entrance.Frame(entrance.Figlet, "Prata", "max-w-2xl") {
-			<div class="flex w-full flex-col gap-5 [&_.panel]:bg-background">
+			<div class="@container/console flex w-full flex-col gap-5 [&_.panel]:bg-background">
 				<section class={ panel.Box }>
 					<header class={ panel.Head }>
 						<h1 class={ panel.Title }>{ l10n.T(ctx, "welcome.title") }</h1>

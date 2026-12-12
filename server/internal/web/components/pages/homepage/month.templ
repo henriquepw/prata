@@ -69,7 +69,7 @@ func percent(usage store.CategoryUsage) string {
 const monthKeys = "text-2xs tracking-wider text-muted-foreground uppercase [&_kbd]:text-primary"
 
 // statementDay is a cell of a statement's day line: muted caps over a --line-soft border.
-const statementDay = "border-b border-line-soft px-2 pt-5 pb-1.5 text-2xs tracking-widest text-muted-foreground uppercase"
+const statementDay = "border-b border-line-soft px-2 pt-5 pb-1.5 text-2xs tracking-widest whitespace-nowrap text-muted-foreground uppercase"
 
 // dailyDay is a cell of the daily limit grid: its tone's border when red, faded when gray, outlined in primary when
 // today and lifted with a --foreground border on hover or focus, which shows its tooltip.
@@ -236,7 +236,8 @@ templ monthContent(page month) {
 									@todayLine(page)
 								}
 								<tr>
-									<td colspan="3" class={ statementDay }>{ l10n.T(ctx, "weekday."+dayOf(d.Date).Weekday().String()) } { shortDay(ctx, d.Date) }</td>
+									<td class={ statementDay }>{ l10n.T(ctx, "weekday."+dayOf(d.Date).Weekday().String()) } { shortDay(ctx, d.Date) }</td>
+									<td colspan="2" class={ statementDay, "@max-2xl/console:hidden" }></td>
 									<td class={ statementDay, "text-right tabular-nums" }>
 										if len(d.Transactions) > 0 {
 											{ prefs.Money(ctx, d.Total) }

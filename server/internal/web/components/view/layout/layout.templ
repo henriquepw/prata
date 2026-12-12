@@ -221,11 +221,13 @@ templ Layout(s Props) {
 	@Document(s.Title) {
 		<div class="console-frame relative mx-auto h-dvh w-full max-w-(--breakpoint-3xl) bg-background 3xl:border-x 3xl:border-line">
 			<div class="@container/console flex h-full flex-col text-xs">
-				<header class="sbar relative flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 whitespace-nowrap">
-					<div class="truncate uppercase tracking-wider"><span class="font-bold before:text-primary before:content-['▌']">Prata</span> <span class="text-muted-foreground">{ "//" }</span> { s.Title }</div>
-					<div class="flex overflow-hidden whitespace-nowrap @max-2xl/console:hidden">
-						@Ticker(s, false)
-						<div class={ tickerCell }>
+				<header class="sbar relative flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 whitespace-nowrap @max-2xl/console:py-0">
+					<div class="truncate uppercase tracking-wider"><span class="font-bold before:text-primary before:content-['▌']">Prata</span> <span class="@max-2xl/console:hidden"><span class="text-muted-foreground">{ "//" }</span> { s.Title }</span></div>
+					<div class="flex overflow-hidden whitespace-nowrap @max-2xl/console:flex-none">
+						<div class="contents @max-2xl/console:hidden">
+							@Ticker(s, false)
+						</div>
+						<div class={ tickerCell, "@max-2xl/console:gap-0 @max-2xl/console:px-0" }>
 							<button type="button" class={ style.TextAction } hx-get="/settings" hx-target="#sheet">{ "["+l10n.T(ctx, "nav.settings")+"]" }</button>
 							<button type="button" class={ style.TextAction } onclick={ templ.JSUnsafeFuncCall(cycleTheme) }>{ l10n.T(ctx, "layout.theme") }</button>
 							<form id="logout" method="post" action="/logout" class="inline"><button type="submit" class={ style.TextAction }>{ l10n.T(ctx, "layout.sign_out") }</button></form>
