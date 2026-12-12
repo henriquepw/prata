@@ -154,6 +154,8 @@ func (m month) isCurrent() bool { return m.yearMonth() == m.Today[:len(monthLayo
 
 func (m month) realized() int64 { return m.Previous + m.Income - m.Outcome }
 
+func (m month) projected() int64 { return m.realized() + m.Pending }
+
 // shows reports whether the statement lists an entry of categoryID under the month's filter.
 func (m month) shows(categoryID *id.ID) bool {
 	return m.Filter.ID == "" || form.OrEmpty(categoryID) == m.Filter.ID
