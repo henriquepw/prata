@@ -148,9 +148,9 @@ templ dailyBudget(d daily) {
 
 // dailyCalendar is the month as a week-wide grid under the weekdays: a cell per day with its spent, its limit and a
 // meter of the share, today marked, and a tooltip on hover or focus with what was left or went over and how the limit
-// is made; the legend of the tones below.
+// is made; on mobile, the weeks swiped sideways instead. The legend of the tones below.
 templ dailyCalendar(page month) {
-	<ol class="grid grid-cols-7 gap-1">
+	<ol class="grid grid-cols-7 gap-1 @max-2xl/console:hidden">
 		for _, weekday := range weekdays {
 			<li class="pb-1.5 text-2xs tracking-widest text-muted-foreground uppercase" aria-hidden="true">{ l10n.T(ctx, "weekday."+weekday) }</li>
 		}
@@ -176,11 +176,44 @@ templ dailyCalendar(page month) {
 			</li>
 		}
 	</ol>
+	@dailyWeeks(page)
 	<p class="mt-5 flex flex-wrap gap-x-4 text-2xs text-muted-foreground *:before:text-(--tone) *:before:content-['■_']">
 		for _, tone := range []string{"green", "yellow", "red", "gray"} {
 			<span data-tone={ tone }>{ l10n.T(ctx, "month.daily_"+tone) }</span>
 		}
 	</p>
+}
+
+// dailyWeeks is the mobile daily limit: a week per page, swiped sideways and opening on today's (HeadScript scrolls
+// it there), headed by its days and totals, with a row per day of its spent against the limit, today marked.
+templ dailyWeeks(page month) {
+	{{ weeks := page.Daily.weeks(page.Today) }}
+	<div class="hidden snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] @max-2xl/console:flex" data-weeks>
+		for i, week := range weeks {
+			<section class="w-full shrink-0 snap-start snap-always" data-current?={ week.Current }>
+				<header class="flex items-baseline justify-between gap-3 border-b border-line pb-1.5 text-2xs tracking-widest text-muted-foreground uppercase">
+					<span>{ l10n.T(ctx, "month.daily_week", i+1, len(weeks), shortDay(ctx, week.Cells[0].Date), shortDay(ctx, week.Cells[len(week.Cells)-1].Date)) }</span>
+					<span class="tracking-normal normal-case tabular-nums">{ prefs.Money(ctx, week.Spent) } / { prefs.Money(ctx, week.Limit) }</span>
+				</header>
+				<ol>
+					for _, cell := range week.Cells {
+						<li class="group grid grid-cols-[--spacing(14)_1fr_auto] items-center gap-3 border-b border-line-faint py-2.5 data-[tone=gray]:*:opacity-55" data-tone={ cell.Tone } data-today?={ cell.Date == page.Today }>
+							<span class="text-2xs tracking-wider text-muted-foreground uppercase group-data-today:text-primary group-data-today:before:content-['▌']">
+								{ l10n.T(ctx, "weekday."+dayOf(cell.Date).Weekday().String()) } <b class="font-medium">{ strconv.Itoa(cell.Day) }</b>
+							</span>
+							<span class="relative h-1.5 bg-line-soft">
+								<i class="absolute inset-y-0 left-0 w-(--w) bg-(--tone)" style={ "--w: " + strconv.FormatInt(min(100, cell.percent()), 10) + "%" }></i>
+							</span>
+							<span class="text-right text-xs tabular-nums">
+								<b class="font-semibold group-data-[tone=red]:text-destructive">{ prefs.Money(ctx, cell.Spent) }</b>
+								<span class="text-muted-foreground">/ { prefs.Money(ctx, cell.Limit) }</span>
+							</span>
+						</li>
+					}
+				</ol>
+			</section>
+		}
+	</div>
 }
 
 // dailyTip is the tooltip of a day: its date, spent and limit, what was left or went over with the share, nothing of

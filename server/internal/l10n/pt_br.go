@@ -296,6 +296,7 @@ var ptBR = map[string]string{
 	"month.daily_yellow":      "até 100%",
 	"month.daily_red":         "acima do limite",
 	"month.daily_gray":        "sem gasto",
+	"month.daily_week":        "semana %d/%d · %s–%s",
 	"month.statement":         "Extrato",
 	"month.empty":             "nenhuma transação neste mês",
 	"month.empty_category":    "nenhuma transação nesta categoria",

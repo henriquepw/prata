@@ -296,6 +296,7 @@ var en = map[string]string{
 	"month.daily_yellow":      "up to 100%",
 	"month.daily_red":         "over the limit",
 	"month.daily_gray":        "no spending",
+	"month.daily_week":        "week %d/%d · %s–%s",
 	"month.statement":         "Statement",
 	"month.empty":             "no transactions this month",
 	"month.empty_category":    "no transactions in this category",

@@ -138,6 +138,30 @@ func readDaily(sess store.Session, first time.Time, today string, usages []store
 	return d
 }
 
+// dailyWeek is a Sunday-first week of the daily limit, cut short at the month's edges, with its totals and whether
+// today falls in it.
+type dailyWeek struct {
+	Cells        []dailyCell
+	Spent, Limit int64
+	Current      bool
+}
+
+// weeks splits the month into its weeks as the calendar lines them up.
+func (d daily) weeks(today string) []dailyWeek {
+	var weeks []dailyWeek
+	for i := 0; i < len(d.Cells); {
+		week := dailyWeek{Cells: d.Cells[i:min(len(d.Cells), i+7-(d.Lead+i)%7)]}
+		for _, c := range week.Cells {
+			week.Spent, week.Limit, week.Current = week.Spent+c.Spent, week.Limit+c.Limit, week.Current || c.Date == today
+		}
+
+		weeks = append(weeks, week)
+		i += len(week.Cells)
+	}
+
+	return weeks
+}
+
 // percent is the rounded share of the Limit the day spent, 0 with no limit.
 func (c dailyCell) percent() int64 {
 	if c.Limit == 0 {

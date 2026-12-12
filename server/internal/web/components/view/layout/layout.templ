@@ -85,7 +85,8 @@ func (s Props) newURL() string {
 // HeadScript applies the theme cookie (system, light or dark) before the first paint and defines cycleTheme, stores
 // the browser time zone in the tz cookie, opens the #sheet dialog once htmx swaps a form into it, closes it on a click
 // outside its content (the backdrop) and ticks every
-// [data-clock] (status bar and login footer) in the date format its value holds, with the time in 24h. It also
+// [data-clock] (status bar and login footer) in the date format its value holds, with the time in 24h, and scrolls each
+// [data-weeks] to its current week, once. It also
 // runs the shortcuts: ctrl+enter (cmd+enter) submits the open sheet; ctrl+k (cmd+k) toggles the launcher anywhere,
 // which filters its options without accents by every word, moves the selection with ↑↓ and runs it with enter;
 // outside fields and dialogs, the digits, n, [, ] and , click their [data-key], / focuses the Month prompt and enter opens
@@ -117,9 +118,11 @@ templ HeadScript() {
 		    e.textContent = e.dataset.clock.replace(/YYYY|MM|DD/g, k => parts[k]) + ' ' + d.toTimeString().slice(0, 8)
 		  })
 		  setInterval(tick, 1000)
-		  addEventListener('DOMContentLoaded', tick)
+		  const toCurrentWeek = () => document.querySelectorAll('[data-weeks]').forEach(s => { const c = s.querySelector('[data-current]'); if (c) s.scrollLeft = c.offsetLeft - s.offsetLeft; s.removeAttribute('data-weeks') })
+		  addEventListener('DOMContentLoaded', () => { tick(); toCurrentWeek() })
 		  addEventListener('htmx:after:swap', () => {
 		    tick()
+		    toCurrentWeek()
 		    const sheet = document.getElementById('sheet')
 		    if (sheet?.childElementCount && !sheet.open) sheet.showModal()
 		    document.querySelectorAll('dialog[data-open]:not([open])').forEach(d => d.showModal())
