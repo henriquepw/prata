@@ -298,7 +298,7 @@ var en = map[string]string{
 	"month.daily_gray":        "no spending",
 	"month.daily_week":        "week %d/%d · %s–%s",
 	"month.daily_view":        "Daily limit view",
-	"month.daily_view_day":    "daily",
+	"month.daily_view_month":  "monthly",
 	"month.daily_view_week":   "weekly",
 	"month.statement":         "Statement",
 	"month.empty":             "no transactions this month",

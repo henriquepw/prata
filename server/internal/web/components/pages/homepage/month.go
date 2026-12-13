@@ -332,7 +332,7 @@ func statementLimit(r *http.Request) int {
 	return max(limit, statementPage)
 }
 
-// isWeekly reports whether ?daily= asks for the weekly view of the daily limit; anything else is the daily one.
+// isWeekly reports whether ?daily= asks for the weekly view of the daily limit; anything else is the monthly one.
 func isWeekly(r *http.Request) bool { return r.FormValue("daily") == "week" }
 
 // shownMonth is the month in ?month=YYYY-MM, or the current one, in now's location.

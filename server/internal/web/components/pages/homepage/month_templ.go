@@ -120,8 +120,8 @@ func narrow(url string) templ.Attributes {
 	return templ.Attributes{"hx-get": url, "hx-target": "#breakdown", "hx-select": "#breakdown", "hx-select-oob": "#month-bar,#daily", "hx-swap": "outerHTML", "hx-push-url": "true"}
 }
 
-// dailyView is the ?daily= of the page's view: "week" or empty for the daily one.
-func dailyView(page month) string { return style.IfElse(page.Weekly, "week", "") }
+// dailyView is the ?daily= of the page's view: "week" or "month".
+func dailyView(page month) string { return style.IfElse(page.Weekly, "week", "month") }
 
 // monthOffset is month offset months away, as YYYY-MM.
 func monthOffset(month time.Time, offset int) string {
@@ -626,9 +626,9 @@ func dailyBudget(page month) templ.Component {
 					}
 					ctx = templ.InitializeContext(ctx)
 					var templ_7745c5c3_Var28 string
-					templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(l10n.T(ctx, "month.daily_view_day"))
+					templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(l10n.T(ctx, "month.daily_view_month"))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/pages/homepage/month.templ`, Line: 180, Col: 42}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/components/pages/homepage/month.templ`, Line: 180, Col: 44}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 					if templ_7745c5c3_Err != nil {
@@ -636,7 +636,7 @@ func dailyBudget(page month) templ.Component {
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = nativeselect.Option(nativeselect.OptionProps{Value: "", Selected: !page.Weekly}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var27), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = nativeselect.Option(nativeselect.OptionProps{Value: "month", Selected: !page.Weekly}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var27), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

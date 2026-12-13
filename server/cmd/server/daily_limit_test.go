@@ -370,12 +370,12 @@ func TestWebMonth_WeeklyViewMarksTheCurrentWeekAndGraysTheFutureOnes(t *testing.
 	}
 }
 
-func TestWebMonth_DailyViewIsTheDefaultAndTheFallbackOfAnUnknownView(t *testing.T) {
+func TestWebMonth_MonthlyViewIsTheDefaultAndTheFallbackOfAnUnknownView(t *testing.T) {
 	w := dailyBudget(t, "FIXED")
-	for _, path := range []string{"/?month=2020-04", "/?month=2020-04&daily=month"} {
+	for _, path := range []string{"/?month=2020-04", "/?month=2020-04&daily=month", "/?month=2020-04&daily=xyz"} {
 		body := get(w.handler, path, w.cookie).Body.String()
-		if !strings.Contains(body, `data-date="2020-04-01"`) || strings.Contains(body, "data-week=") || !strings.Contains(body, `value="" selected`) {
-			t.Errorf("%s does not show the daily view selected: %s", path, body)
+		if !strings.Contains(body, `data-date="2020-04-01"`) || strings.Contains(body, "data-week=") || !strings.Contains(body, `value="month" selected`) {
+			t.Errorf("%s does not show the monthly view selected: %s", path, body)
 		}
 
 		if strings.Contains(body, "daily=week") {

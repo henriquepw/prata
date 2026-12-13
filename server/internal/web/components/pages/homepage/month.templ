@@ -111,8 +111,8 @@ func narrow(url string) templ.Attributes {
 	return templ.Attributes{"hx-get": url, "hx-target": "#breakdown", "hx-select": "#breakdown", "hx-select-oob": "#month-bar,#daily", "hx-swap": "outerHTML", "hx-push-url": "true"}
 }
 
-// dailyView is the ?daily= of the page's view: "week" or empty for the daily one.
-func dailyView(page month) string { return style.IfElse(page.Weekly, "week", "") }
+// dailyView is the ?daily= of the page's view: "week" or "month".
+func dailyView(page month) string { return style.IfElse(page.Weekly, "week", "month") }
 
 // monthOffset is month offset months away, as YYYY-MM.
 func monthOffset(month time.Time, offset int) string {
@@ -176,8 +176,8 @@ templ dailyBudget(page month) {
 			}
 			<label for="daily-view" class="sr-only">{ l10n.T(ctx, "month.daily_view") }</label>
 			@nativeselect.NativeSelect(nativeselect.Props{ID: "daily-view", Name: "daily", Size: nativeselect.SizeSm}) {
-				@nativeselect.Option(nativeselect.OptionProps{Value: "", Selected: !page.Weekly}) {
-					{ l10n.T(ctx, "month.daily_view_day") }
+				@nativeselect.Option(nativeselect.OptionProps{Value: "month", Selected: !page.Weekly}) {
+					{ l10n.T(ctx, "month.daily_view_month") }
 				}
 				@nativeselect.Option(nativeselect.OptionProps{Value: "week", Selected: page.Weekly}) {
 					{ l10n.T(ctx, "month.daily_view_week") }
