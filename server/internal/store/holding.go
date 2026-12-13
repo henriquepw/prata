@@ -10,8 +10,8 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// Holding is a live holding as the web shows it: its last value, the date of it and the value before it, in cents.
-// ConnectionID is nil for a manual holding.
+// Holding is a live holding as the web shows it: its last value, the date of it, the value before it and its total
+// contributed (ADR 0007), in cents. ConnectionID is nil for a manual holding.
 type Holding struct {
 	ID           id.ID   `db:"id"`
 	Name         string  `db:"name"`
@@ -19,6 +19,19 @@ type Holding struct {
 	Value        int64   `db:"value"`
 	ValuedOn     string  `db:"valued_on"`
 	Previous     *int64  `db:"previous"`
+	Contributed  int64   `db:"contributed"`
+}
+
+// Yield is what the holding earned: its value minus its total contributed.
+func (h Holding) Yield() int64 {
+	return h.Value - h.Contributed
+}
+
+// HoldingContribution is one live contribution of a holding, negative for a withdrawal; ContributedOn is YYYY-MM-DD.
+type HoldingContribution struct {
+	ID            id.ID  `db:"id"`
+	Amount        int64  `db:"amount"`
+	ContributedOn string `db:"contributed_on"`
 }
 
 // HoldingValue is one live point of a live holding's history; ValuedOn is YYYY-MM-DD.
@@ -67,7 +80,18 @@ func (s *Store) holdings(ctx context.Context, accountID, holdingID id.ID) ([]Hol
 				WHERE p.holding_id = h.id AND p.deleted_at IS NULL AND p.valued_on < v.valued_on
 				ORDER BY p.valued_on DESC
 				LIMIT 1
-			) AS previous
+			) AS previous,
+			(
+				SELECT f.value
+				FROM holding_values f
+				WHERE f.holding_id = h.id AND f.deleted_at IS NULL
+				ORDER BY f.valued_on
+				LIMIT 1
+			) + (
+				SELECT COALESCE(SUM(c.amount), 0)
+				FROM holding_contributions c
+				WHERE c.holding_id = h.id AND c.deleted_at IS NULL
+			) AS contributed
 		FROM holdings h
 		JOIN holding_values v ON v.holding_id = h.id AND v.deleted_at IS NULL
 		WHERE h.account_id = ?
@@ -111,10 +135,65 @@ func (s *Store) HoldingValues(ctx context.Context, accountID, holdingID id.ID) (
 	return values, nil
 }
 
-// HoldingValueChange is the change that sets the holding's value on today (YYYY-MM-DD): an UPDATE of today's point
+// HoldingValueChange is the change that sets the holding's value on day (YYYY-MM-DD): an UPDATE of that day's point
 // when there is one, so a second update the same day replaces the first, and a CREATE otherwise.
-func (s *Store) HoldingValueChange(ctx context.Context, holdingID id.ID, value int64, today string) (Change, error) {
-	return valueChange(ctx, s, holdingID, value, today)
+func (s *Store) HoldingValueChange(ctx context.Context, holdingID id.ID, value int64, day string) (Change, error) {
+	return valueChange(ctx, s, holdingID, value, day)
+}
+
+// HoldingValueOn returns the holding's last value up to day (YYYY-MM-DD), zero before its first, and the date of its
+// first value.
+func (s *Store) HoldingValueOn(ctx context.Context, holdingID id.ID, day string) (value int64, first string, err error) {
+	query := `
+		SELECT
+			COALESCE((
+				SELECT value
+				FROM holding_values
+				WHERE holding_id = ? AND deleted_at IS NULL AND valued_on <= ?
+				ORDER BY valued_on DESC
+				LIMIT 1
+			), 0) AS value,
+			COALESCE((
+				SELECT MIN(valued_on)
+				FROM holding_values
+				WHERE holding_id = ? AND deleted_at IS NULL
+			), '') AS first
+	`
+
+	var row struct {
+		Value int64  `db:"value"`
+		First string `db:"first"`
+	}
+	if err := s.GetContext(ctx, &row, query, holdingID, day, holdingID); err != nil {
+		return 0, "", fmt.Errorf("reading holding value on %s: %w", day, err)
+	}
+
+	return row.Value, row.First, nil
+}
+
+// HoldingContributions returns the live contributions of the account's holding, newest first.
+func (s *Store) HoldingContributions(ctx context.Context, accountID, holdingID id.ID) ([]HoldingContribution, error) {
+	query := `
+		SELECT id, amount, contributed_on
+		FROM holding_contributions
+		WHERE account_id = ? AND holding_id = ? AND deleted_at IS NULL
+		ORDER BY contributed_on DESC, created_at DESC
+	`
+
+	contributions := []HoldingContribution{}
+	if err := s.SelectContext(ctx, &contributions, query, accountID, holdingID); err != nil {
+		return nil, fmt.Errorf("listing holding contributions: %w", err)
+	}
+
+	return contributions, nil
+}
+
+// NewHoldingContribution is the change that records a contribution of amount, negative for a withdrawal, on day
+// (YYYY-MM-DD).
+func NewHoldingContribution(holdingID id.ID, amount int64, day string) Change {
+	fields := map[string]any{"holding_id": holdingID.String(), "amount": amount, "contributed_on": day}
+
+	return Change{Entity: "HOLDING_CONTRIBUTION", EntityID: id.New(), Kind: KindCreate, Fields: fields}
 }
 
 // NewHoldingValue is the change that creates a point of the holding's history on day (YYYY-MM-DD).
@@ -124,34 +203,45 @@ func NewHoldingValue(holdingID id.ID, value int64, day string) Change {
 	return Change{Entity: "HOLDING_VALUE", EntityID: id.New(), Kind: KindCreate, Fields: fields}
 }
 
-func valueChange(ctx context.Context, q sqlx.QueryerContext, holdingID id.ID, value int64, today string) (Change, error) {
+func valueChange(ctx context.Context, q sqlx.QueryerContext, holdingID id.ID, value int64, day string) (Change, error) {
 	query := "SELECT id FROM holding_values WHERE holding_id = ? AND valued_on = ? AND deleted_at IS NULL"
 
 	var pointID id.ID
-	err := sqlx.GetContext(ctx, q, &pointID, query, holdingID, today)
+	err := sqlx.GetContext(ctx, q, &pointID, query, holdingID, day)
 	if errors.Is(err, sql.ErrNoRows) {
-		return NewHoldingValue(holdingID, value, today), nil
+		return NewHoldingValue(holdingID, value, day), nil
 	}
 
 	if err != nil {
-		return Change{}, fmt.Errorf("reading today's holding value: %w", err)
+		return Change{}, fmt.Errorf("reading the holding value on %s: %w", day, err)
 	}
 
 	return Change{Entity: "HOLDING_VALUE", EntityID: pointID, Kind: KindUpdate, Fields: map[string]any{"value": value}}, nil
 }
 
-// HoldingDeletion is the changes that delete the holding and every point of its history.
+// HoldingDeletion is the changes that delete the holding, every point of its history and every contribution.
 func (s *Store) HoldingDeletion(ctx context.Context, holdingID id.ID) ([]Change, error) {
-	query := "SELECT id FROM holding_values WHERE holding_id = ? AND deleted_at IS NULL"
+	query := `
+		SELECT 'HOLDING_VALUE' AS entity, id
+		FROM holding_values
+		WHERE holding_id = ? AND deleted_at IS NULL
+		UNION ALL
+		SELECT 'HOLDING_CONTRIBUTION', id
+		FROM holding_contributions
+		WHERE holding_id = ? AND deleted_at IS NULL
+	`
 
-	var pointIDs []id.ID
-	if err := s.SelectContext(ctx, &pointIDs, query, holdingID); err != nil {
-		return nil, fmt.Errorf("listing holding values: %w", err)
+	var rows []struct {
+		Entity string `db:"entity"`
+		ID     id.ID  `db:"id"`
+	}
+	if err := s.SelectContext(ctx, &rows, query, holdingID, holdingID); err != nil {
+		return nil, fmt.Errorf("listing holding values and contributions: %w", err)
 	}
 
 	changes := []Change{{Entity: "HOLDING", EntityID: holdingID, Kind: KindDelete}}
-	for _, pointID := range pointIDs {
-		changes = append(changes, Change{Entity: "HOLDING_VALUE", EntityID: pointID, Kind: KindDelete})
+	for _, row := range rows {
+		changes = append(changes, Change{Entity: row.Entity, EntityID: row.ID, Kind: KindDelete})
 	}
 
 	return changes, nil
@@ -159,8 +249,9 @@ func (s *Store) HoldingDeletion(ctx context.Context, holdingID id.ID) ([]Change,
 
 // SyncConnectionHoldings records the quotes of the Connection as web ops of its owner, without review (ADR 0006): a
 // new investment becomes a holding with its first value, a changed value a point on today (YYYY-MM-DD), and an open
-// holding missing from the quotes is closed with a zero. A deleted holding stays deleted, and the name comes from the
-// quote only on creation. A quote of UnknownValue changes nothing.
+// holding missing from the quotes is closed with a zero and a withdrawal of its last value, which keeps its yield
+// (ADR 0007); on the day of its first value there is nothing to withdraw from yet. A deleted holding stays deleted, and
+// the name comes from the quote only on creation. A quote of UnknownValue changes nothing.
 func (s *Store) SyncConnectionHoldings(ctx context.Context, target FetchTarget, quotes []Quote, today string) error {
 	tx, err := s.BeginTxx(ctx, nil)
 	if err != nil {
@@ -176,7 +267,12 @@ func (s *Store) SyncConnectionHoldings(ctx context.Context, target FetchTarget, 
 				WHERE holding_id = h.id AND deleted_at IS NULL
 				ORDER BY valued_on DESC
 				LIMIT 1
-			), 0) AS value
+			), 0) AS value,
+			COALESCE((
+				SELECT MIN(valued_on)
+				FROM holding_values
+				WHERE holding_id = h.id AND deleted_at IS NULL
+			), '') AS first
 		FROM holdings h
 		WHERE h.connection_id = ?
 	`
@@ -186,6 +282,7 @@ func (s *Store) SyncConnectionHoldings(ctx context.Context, target FetchTarget, 
 		ExternalID string `db:"external_id"`
 		Deleted    bool   `db:"deleted"`
 		Value      int64  `db:"value"`
+		First      string `db:"first"`
 	}
 	known := map[string]bool{}
 	if err := tx.SelectContext(ctx, &stored, query, target.ID); err != nil {
@@ -227,6 +324,9 @@ func (s *Store) SyncConnectionHoldings(ctx context.Context, target FetchTarget, 
 		}
 
 		changes = append(changes, change)
+		if value == 0 && holding.First < today {
+			changes = append(changes, NewHoldingContribution(holding.ID, -holding.Value, today))
+		}
 	}
 
 	if len(changes) == 0 {

@@ -98,6 +98,10 @@ var tables = map[string]table{
 		"holding_id": false, "value": true, "valued_on": false,
 		"created_at": false, "updated_at": false, "deleted_at": false,
 	}},
+	"HOLDING_CONTRIBUTION": {"holding_contributions", map[string]bool{
+		"holding_id": false, "amount": true, "contributed_on": false,
+		"created_at": false, "updated_at": false, "deleted_at": false,
+	}},
 }
 
 // CommitOps is the only write path into the domain tables. In one transaction it records each op
@@ -442,7 +446,12 @@ func validate(actor Actor, op Op) (map[string]any, Reason) {
 	switch op.Kind {
 	case KindDelete:
 		return nil, ""
-	case KindCreate, KindUpdate:
+	case KindUpdate:
+		// A contribution is never edited: it is deleted and recorded again.
+		if op.Entity == "HOLDING_CONTRIBUTION" {
+			return nil, ReasonInvalidOperation
+		}
+	case KindCreate:
 	default:
 		return nil, ReasonInvalidOperation
 	}
@@ -610,6 +619,7 @@ type Snapshot struct {
 	Recurrences   []map[string]any `json:"recurrences"`
 	Holdings      []map[string]any `json:"holdings"`
 	HoldingValues []map[string]any `json:"holding_values"`
+	Contributions []map[string]any `json:"holding_contributions"`
 	Cursor        int64            `json:"cursor"`
 }
 
@@ -632,7 +642,7 @@ func (s *Store) Snapshot(ctx context.Context, actor Actor) (Snapshot, error) {
 		rows   *[]map[string]any
 		entity string
 	}{{&snapshot.Categories, "CATEGORY"}, {&snapshot.Tags, "TAG"}, {&snapshot.Transactions, "TRANSACTION"}, {&snapshot.Recurrences, "RECURRENCE"},
-		{&snapshot.Holdings, "HOLDING"}, {&snapshot.HoldingValues, "HOLDING_VALUE"}} {
+		{&snapshot.Holdings, "HOLDING"}, {&snapshot.HoldingValues, "HOLDING_VALUE"}, {&snapshot.Contributions, "HOLDING_CONTRIBUTION"}} {
 		query = "SELECT * FROM " + tables[target.entity].name + " WHERE account_id = ? ORDER BY id"
 		if *target.rows, err = selectRows(ctx, tx, query, actor.AccountID); err != nil {
 			return Snapshot{}, fmt.Errorf("reading %s rows: %w", target.entity, err)

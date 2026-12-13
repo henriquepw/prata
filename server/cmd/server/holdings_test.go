@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -88,7 +89,7 @@ func TestHoldings_TotalSumsTheLastKnownValueOfEach(t *testing.T) {
 	w.backdate(tesouroValue, monthsAgo(2))
 	w.pushValue(tesouro, monthsAgo(1), 60000)
 
-	w.assertBody("/investments", "Total investido", "R$ 1.600,00", "+R$ 100,00")
+	w.assertBody("/investments", "Patrimônio investido", "R$ 1.600,00", "+R$ 100,00")
 
 	page := get(w.handler, "/investments", w.cookie).Body.String()
 	if !strings.Contains(page, "R$ 1.500,00 → ") || strings.Count(page, "<polyline") != 1 {
@@ -182,6 +183,17 @@ func TestHoldings_RequireSession(t *testing.T) {
 	signupKey(t, handler, newSignup())
 
 	assertRedirectsToLogin(t, get(handler, "/investments"))
+	holding := "/investments/" + id.New().String()
+	assertRedirectsToLogin(t, get(handler, holding+"/contributions/new"))
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, holding + "/contributions"},
+		{http.MethodDelete, holding + "/contributions/" + id.New().String()},
+		{http.MethodPost, holding + "/close"},
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(route.method, route.path, nil))
+		assertRedirectsToLogin(t, response)
+	}
 }
 
 // pluggyInvestment is the JSON of one entry of GET /investments; balance is the literal Pluggy sends, in reais.
@@ -327,5 +339,239 @@ func TestHoldingsFetch_UnreadableBalanceLeavesTheHoldingAlone(t *testing.T) {
 	w.fetchNow()
 	if ops := w.newOps(); len(ops) != 0 {
 		t.Errorf("ops after a negative balance = %+v, want none", ops)
+	}
+}
+
+// contributionForm is the contribution sheet: kind is "contribution" or "withdrawal".
+func contributionForm(kind, amount, day string) url.Values {
+	return url.Values{"kind": {kind}, "amount": {amount}, "contributed_on": {day}}
+}
+
+func TestContributions_ManualContributionRaisesTheValueAndKeepsTheYield(t *testing.T) {
+	w := newWebClient(t)
+	cdb, cdbValue := w.createHolding("CDB", "1.000,00")
+	w.backdate(cdbValue, monthsAgo(1))
+	today := time.Now().Format(time.DateOnly)
+	w.pushValue(cdb, today, 105000)
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("contribution", "500,00", today))
+	ops := w.newOps()
+	if len(ops) != 2 || ops[0].Entity != "HOLDING_CONTRIBUTION" || ops[0].Kind != "CREATE" || ops[0].Payload["holding_id"] != cdb ||
+		ops[0].Payload["amount"] != float64(50000) || ops[0].Payload["contributed_on"] != today ||
+		ops[1].Entity != "HOLDING_VALUE" || ops[1].Kind != "UPDATE" || ops[1].Payload["value"] != float64(155000) {
+		t.Fatalf("ops after a contribution = %+v, want the contribution and today's value raised by it", ops)
+	}
+
+	w.assertBody("/investments", "Patrimônio investido", "R$ 1.550,00", "R$ 1.500,00", "+R$ 50,00", "3,33%")
+	w.assertBody("/investments/"+cdb, "R$ 500,00")
+}
+
+// grownHolding is a manual holding worth R$ 1.000,00 a month ago and R$ 1.100,00 today, without contributions.
+func (w *webClient) grownHolding() string {
+	w.t.Helper()
+	cdb, cdbValue := w.createHolding("CDB", "1.000,00")
+	w.backdate(cdbValue, monthsAgo(1))
+	w.pushValue(cdb, time.Now().Format(time.DateOnly), 110000)
+
+	return cdb
+}
+
+func TestContributions_FirstValueIsTheTotalContributed(t *testing.T) {
+	w := newWebClient(t)
+	cdb := w.grownHolding()
+
+	w.assertBody("/investments", "Total aportado", "R$ 1.000,00", "+R$ 100,00", "10,00%")
+	w.assertBody("/investments/"+cdb, "Total aportado R$ 1.000,00", "+R$ 100,00", "10,00%")
+}
+
+func TestContributions_PastContributionChangesOnlyThatDay(t *testing.T) {
+	w := newWebClient(t)
+	cdb, cdbValue := w.createHolding("CDB", "1.000,00")
+	w.backdate(cdbValue, monthsAgo(2))
+	w.pushValue(cdb, time.Now().Format(time.DateOnly), 110000)
+	first, _ := time.Parse(time.DateOnly, monthsAgo(2))
+	day := first.AddDate(0, 0, 14).Format(time.DateOnly)
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("contribution", "500,00", day))
+	ops := w.newOps()
+	if len(ops) != 2 || ops[1].Entity != "HOLDING_VALUE" || ops[1].Kind != "CREATE" || ops[1].Payload["valued_on"] != day ||
+		ops[1].Payload["value"] != float64(150000) {
+		t.Fatalf("ops after a past contribution = %+v, want the contribution and a new point on its day", ops)
+	}
+
+	w.assertBody("/investments", "R$ 1.100,00", "R$ 1.500,00", "−R$ 400,00")
+}
+
+func TestContributions_PartialWithdrawalKeepsTheYieldAndCannotExceedTheValue(t *testing.T) {
+	w := newWebClient(t)
+	cdb := w.grownHolding()
+	today := time.Now().Format(time.DateOnly)
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("withdrawal", "300,00", today))
+	ops := w.newOps()
+	if len(ops) != 2 || ops[0].Payload["amount"] != float64(-30000) || ops[1].Kind != "UPDATE" || ops[1].Payload["value"] != float64(80000) {
+		t.Fatalf("ops after a withdrawal = %+v, want a negative contribution and today's value lowered", ops)
+	}
+
+	w.assertBody("/investments", "R$ 800,00", "R$ 700,00", "+R$ 100,00")
+
+	response := w.submit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("withdrawal", "800,01", today))
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "O resgate passa de R$ 800,00") {
+		t.Errorf("withdrawal over the value = %d, want %d with the value: %s", response.Code, http.StatusUnprocessableEntity, response.Body)
+	}
+
+	if ops := w.newOps(); len(ops) != 0 {
+		t.Errorf("ops after an invalid withdrawal = %+v, want none", ops)
+	}
+}
+
+func TestContributions_InvalidFormIs422AndWritesNothing(t *testing.T) {
+	now := time.Now()
+	first := monthsAgo(1)
+	firstDay, _ := time.Parse(time.DateOnly, first)
+	tests := []struct {
+		name    string
+		form    url.Values
+		message string
+	}{
+		{"future date", contributionForm("contribution", "10,00", now.AddDate(0, 0, 1).Format(time.DateOnly)), "Informe uma data até hoje"},
+		{"first value's date", contributionForm("contribution", "10,00", first), "Informe uma data até hoje"},
+		{"before the first value", contributionForm("contribution", "10,00", firstDay.AddDate(0, 0, -1).Format(time.DateOnly)), "Informe uma data até hoje"},
+		{"zero amount", contributionForm("contribution", "0", now.Format(time.DateOnly)), "Informe um valor maior que zero."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWebClient(t)
+			cdb := w.grownHolding()
+
+			response := w.submit(http.MethodPost, "/investments/"+cdb+"/contributions", tt.form)
+			if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), tt.message) {
+				t.Errorf("contribution = %d, want %d with %q: %s", response.Code, http.StatusUnprocessableEntity, tt.message, response.Body)
+			}
+
+			if ops := w.newOps(); len(ops) != 0 {
+				t.Errorf("ops after invalid contribution = %+v, want none", ops)
+			}
+		})
+	}
+}
+
+func TestContributions_ClosingWithdrawsAllAndKeepsTheYield(t *testing.T) {
+	w := newWebClient(t)
+	cdb := w.grownHolding()
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/close", nil)
+	ops := w.newOps()
+	if len(ops) != 2 || ops[0].Entity != "HOLDING_VALUE" || ops[0].Payload["value"] != float64(0) ||
+		ops[1].Entity != "HOLDING_CONTRIBUTION" || ops[1].Payload["amount"] != float64(-110000) {
+		t.Fatalf("ops after closing = %+v, want today's value zeroed and a withdrawal of all of it", ops)
+	}
+
+	page := get(w.handler, "/investments", w.cookie).Body.String()
+	if strings.Contains(page, ">CDB") || !strings.Contains(page, "−R$ 100,00") || !strings.Contains(page, "+R$ 100,00") {
+		t.Errorf("closed holding should leave the list and keep its yield on top: %s", page)
+	}
+}
+
+func TestContributions_UpdatingToZeroIsATotalLoss(t *testing.T) {
+	w := newWebClient(t)
+	cdb := w.grownHolding()
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb, holdingForm("CDB", "0"))
+	if ops := w.newOps(); len(ops) != 1 || ops[0].Entity != "HOLDING_VALUE" {
+		t.Errorf("ops after updating to zero = %+v, want only the zero value", ops)
+	}
+
+	w.assertBody("/investments", "−R$ 1.000,00")
+}
+
+func TestContributions_NoPercentWithoutAPositiveTotalContributed(t *testing.T) {
+	w := newWebClient(t)
+	cdb, cdbValue := w.createHolding("CDB", "1.000,00")
+	w.backdate(cdbValue, monthsAgo(1))
+	w.pushValue(cdb, time.Now().Format(time.DateOnly), 150000)
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("withdrawal", "1.200,00", time.Now().Format(time.DateOnly)))
+	w.newOps()
+
+	page := get(w.handler, "/investments", w.cookie).Body.String()
+	if !strings.Contains(page, "−R$ 200,00") || !strings.Contains(page, "+R$ 500,00") || strings.Contains(page, "%</span>") {
+		t.Errorf("yield should show in R$ only with a negative total contributed: %s", page)
+	}
+}
+
+func TestContributions_DeletingChangesOnlyTheTotalAndDeletingTheHoldingDeletesThem(t *testing.T) {
+	w := newWebClient(t)
+	cdb := w.grownHolding()
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("contribution", "500,00", time.Now().Format(time.DateOnly)))
+	contribution := w.newOps()[0].EntityID
+
+	w.mustSubmit(http.MethodDelete, "/investments/"+cdb+"/contributions/"+contribution, nil)
+	if ops := w.newOps(); len(ops) != 1 || ops[0].Entity != "HOLDING_CONTRIBUTION" || ops[0].Kind != "DELETE" {
+		t.Fatalf("ops after deleting a contribution = %+v, want only its delete", ops)
+	}
+
+	w.assertBody("/investments", "R$ 1.600,00", "Total aportado", "R$ 1.000,00", "+R$ 600,00")
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/contributions", contributionForm("contribution", "10,00", time.Now().Format(time.DateOnly)))
+	contribution = w.newOps()[0].EntityID
+	w.mustSubmit(http.MethodDelete, "/investments/"+cdb, nil)
+	deleted := false
+	for _, o := range w.newOps() {
+		deleted = deleted || o.EntityID == contribution && o.Kind == "DELETE"
+	}
+
+	if !deleted {
+		t.Error("deleting the holding did not delete its contribution")
+	}
+
+	if code := w.submit(http.MethodDelete, "/investments/"+cdb+"/contributions/"+contribution, nil).Code; code != http.StatusNotFound {
+		t.Errorf("deleting a contribution of a deleted holding = %d, want %d", code, http.StatusNotFound)
+	}
+}
+
+func TestContributionsFetch_ContributionLeavesTheConnectionValueAlone(t *testing.T) {
+	w, _ := connectedWithInvestments(t, pluggyInvestment("i1", "CDB", 1000))
+	ops := w.newOps()
+	w.backdate(ops[1].EntityID, monthsAgo(1))
+
+	w.mustSubmit(http.MethodPost, "/investments/"+ops[0].EntityID+"/contributions", contributionForm("contribution", "200,00", time.Now().Format(time.DateOnly)))
+	if ops := w.newOps(); len(ops) != 1 || ops[0].Entity != "HOLDING_CONTRIBUTION" {
+		t.Fatalf("ops after a connection contribution = %+v, want only the contribution", ops)
+	}
+
+	w.assertBody("/investments", "R$ 1.000,00", "R$ 1.200,00", "−R$ 200,00")
+}
+
+func TestContributionsFetch_HoldingThatLeftIsWithdrawnAtItsLastValue(t *testing.T) {
+	w, fake := connectedWithInvestments(t, pluggyInvestment("i1", "CDB", 1000))
+	ops := w.newOps()
+	w.backdate(ops[1].EntityID, monthsAgo(1))
+	fake.serveInvestments(pluggyInvestment("i1", "CDB", 1100))
+	w.fetchNow()
+	w.newOps()
+
+	fake.serveInvestments()
+	w.fetchNow()
+	ops = w.newOps()
+	if len(ops) != 2 || ops[0].Payload["value"] != float64(0) || ops[1].Entity != "HOLDING_CONTRIBUTION" ||
+		ops[1].Payload["amount"] != float64(-110000) || ops[1].Payload["contributed_on"] != time.Now().Format(time.DateOnly) {
+		t.Fatalf("ops after the holding left = %+v, want a zero and a withdrawal of its last value today", ops)
+	}
+
+	w.assertBody("/investments", "+R$ 100,00")
+}
+
+func TestContributions_ClosingOnTheFirstDayOnlyZeroes(t *testing.T) {
+	w := newWebClient(t)
+	cdb, _ := w.createHolding("CDB", "1.000,00")
+
+	w.mustSubmit(http.MethodPost, "/investments/"+cdb+"/close", nil)
+	if ops := w.newOps(); len(ops) != 1 || ops[0].Entity != "HOLDING_VALUE" || ops[0].Payload["value"] != float64(0) {
+		t.Fatalf("ops after closing on the first day = %+v, want only today's value zeroed", ops)
+	}
+
+	if page := get(w.handler, "/investments", w.cookie).Body.String(); strings.Contains(page, "R$ 1.000,00") {
+		t.Errorf("a holding closed on its first day has no contribution nor yield left: %s", page)
 	}
 }

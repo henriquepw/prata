@@ -3,12 +3,16 @@ package holdingpage
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/badge"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/button"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/choice"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/confirm"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/empty"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/formfield"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/input"
@@ -21,11 +25,15 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/prefs"
 )
 
-templ holdingsPage(s layout.Props, holdings []store.Holding, points []point, sort table.Sort) {
+// holdingsPage lists the open holdings; the boxes on top sum all of them, the closed ones included, so closing a
+// holding keeps its yield.
+templ holdingsPage(s layout.Props, all, holdings []store.Holding, points []point, sort table.Sort) {
 	@layout.Layout(s) {
-		if len(holdings) > 0 {
+		if len(all) > 0 {
 			<div class="flex flex-wrap gap-3">
-				@panel.Kpi(l10n.T(ctx, "holdings.total"), prefs.Money(ctx, total(holdings)))
+				@panel.Kpi(l10n.T(ctx, "holdings.total"), prefs.Money(ctx, total(all)))
+				@panel.Kpi(l10n.T(ctx, "holdings.contributed"), prefs.Money(ctx, contributed(all)))
+				@panel.Kpi(l10n.T(ctx, "holdings.yield"), signedMoney(ctx, total(all)-contributed(all)))
 			</div>
 		}
 		if len(points) > 0 {
@@ -46,6 +54,9 @@ templ holdingsPage(s layout.Props, holdings []store.Holding, points []point, sor
 							}
 							@table.Head(table.HeadProps{Class: "text-right", SortKey: "change", Sort: sort}) {
 								{ l10n.T(ctx, "holdings.change") }
+							}
+							@table.Head(table.HeadProps{Class: "text-right", SortKey: "yield", Sort: sort}) {
+								{ l10n.T(ctx, "holdings.yield") }
 							}
 							@table.Head(table.HeadProps{Class: "text-right", SortKey: "amount", Sort: sort}) {
 								{ l10n.T(ctx, "field.amount") }
@@ -69,6 +80,9 @@ templ holdingsPage(s layout.Props, holdings []store.Holding, points []point, sor
 									}
 								}
 								@table.Cell(table.CellProps{Class: "text-right tabular-nums"}) {
+									@yield(holding)
+								}
+								@table.Cell(table.CellProps{Class: "text-right tabular-nums"}) {
 									{ prefs.Money(ctx, holding.Value) }
 								}
 							}
@@ -89,6 +103,33 @@ templ change(cents int64) {
 	} else {
 		<span class="text-muted-foreground">{ prefs.Money(ctx, 0) }</span>
 	}
+}
+
+// yield is the holding's yield, followed by its share of the total contributed when that is positive.
+templ yield(holding store.Holding) {
+	@change(holding.Yield())
+	if holding.Contributed > 0 {
+		<span class="ml-2 text-muted-foreground">{ percent(ctx, holding.Yield(), holding.Contributed) }</span>
+	}
+}
+
+// signedMoney is Money with a "+" on a positive amount.
+func signedMoney(ctx context.Context, cents int64) string {
+	if cents > 0 {
+		return "+" + prefs.Money(ctx, cents)
+	}
+
+	return prefs.Money(ctx, cents)
+}
+
+// percent is part as a share of whole, in the request's number format with two decimals and a real sign.
+func percent(ctx context.Context, part, whole int64) string {
+	hundredths := int64(math.Round(float64(part) * 10000 / float64(whole)))
+	if hundredths < 0 {
+		return "−" + prefs.Amount(ctx, -hundredths) + "%"
+	}
+
+	return prefs.Amount(ctx, hundredths) + "%"
 }
 
 // monthLabel is the month of a point, as "novembro de 2026".
@@ -155,6 +196,69 @@ templ holdingSheet(form holdingForm) {
 			<p class="text-muted-foreground">{ l10n.T(ctx, "holdings.connected", prefs.Money(ctx, form.Holding.Value)) }</p>
 		}
 		@entry.NameField(form.Name, form.Errors["name"])
+		if form.ID != "" {
+			@contributions(form)
+		}
+	}
+}
+
+// contributions is the holding's total contributed and yield, its contributions, each deleted after an inline
+// confirm, the action that opens the contribution sheet and, for an open manual holding, the one that closes it.
+templ contributions(form holdingForm) {
+	{{ base := "/investments/" + form.ID.String() }}
+	<section class="flex flex-col gap-2.5" aria-labelledby="contributions-title">
+		<div class="flex items-center justify-between gap-2">
+			<h3 id="contributions-title" class="text-2xs tracking-widest text-muted-foreground uppercase">{ l10n.T(ctx, "contributions.title") }</h3>
+			@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantOutline, Size: button.SizeSm, Attributes: templ.Attributes{"hx-get": base + "/contributions/new", "hx-target": "#sheet"}}) {
+				{ l10n.T(ctx, "contributions.new") }
+			}
+		</div>
+		<p class="tabular-nums">
+			{ l10n.T(ctx, "holdings.contributed") } { prefs.Money(ctx, form.Holding.Contributed) } · { l10n.T(ctx, "holdings.yield") }
+			@yield(form.Holding)
+		</p>
+		if len(form.Contributions) > 0 {
+			<ul class="flex flex-col">
+				for _, c := range form.Contributions {
+					<li class="flex flex-wrap items-center justify-between gap-2 border-b border-line-faint py-1" data-confirm>
+						<span class="flex items-center gap-4 tabular-nums">
+							<span class="text-muted-foreground">{ formatDay(ctx, c.ContributedOn) }</span>
+							@change(c.Amount)
+							<button type="button" class={ style.TextAction } onclick={ templ.JSUnsafeFuncCall(confirm.Toggle) } data-focus>[{ l10n.T(ctx, "sheet.delete") }]</button>
+						</span>
+						@confirm.Inline(l10n.T(ctx, "contributions.confirm_delete"), l10n.T(ctx, "sheet.confirm_delete"), templ.Attributes{"hx-delete": base + "/contributions/" + c.ID.String(), "hx-target": "#sheet"})
+					</li>
+				}
+			</ul>
+		}
+		if form.Holding.ConnectionID == nil && form.Holding.Value > 0 {
+			<div class="flex flex-wrap items-center gap-2" data-confirm>
+				@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantOutline, Size: button.SizeSm, Attributes: templ.Attributes{"onclick": templ.JSUnsafeFuncCall(confirm.Toggle), "data-focus": true}}) {
+					{ l10n.T(ctx, "holdings.close") }
+				}
+				@confirm.Inline(l10n.T(ctx, "holdings.confirm_close", prefs.Money(ctx, form.Holding.Value)), l10n.T(ctx, "holdings.close_yes"), templ.Attributes{"hx-post": base + "/close", "hx-target": "#sheet"})
+			</div>
+		}
+	</section>
+}
+
+// contributionSheet records a contribution or withdrawal of a holding: kind, amount and date, today by default.
+templ contributionSheet(form contributionForm) {
+	@sheet.Form(sheet.Props{
+		Title:  l10n.T(ctx, "contributions.new_title"),
+		Action: "/investments/" + form.HoldingID.String() + "/contributions",
+		Error:  form.Errors["form"],
+	}) {
+		@choice.Field("kind", l10n.T(ctx, "kind.label"), "", form.Errors["kind"]) {
+			@choice.Option("kind", "contribution", form.Kind != withdrawal) {
+				{ l10n.T(ctx, "contributions.contribution") }
+			}
+			@choice.Option("kind", withdrawal, form.Kind == withdrawal) {
+				{ l10n.T(ctx, "contributions.withdrawal") }
+			}
+		}
+		@entry.AmountField(form.Amount, "", form.Errors["amount"])
+		@formfield.Date("contributed_on", l10n.T(ctx, "field.date"), form.ContributedOn, form.Errors["contributed_on"])
 	}
 }
 
