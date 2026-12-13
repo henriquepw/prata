@@ -27,6 +27,7 @@ templ launchPanel(page month) {
 		>
 			<input type="hidden" name="month" value={ page.yearMonth() }/>
 			<input type="hidden" name="category" value={ page.Filter.ID }/>
+			<input type="hidden" id="launch-daily" name="daily" value={ dailyView(page) }/>
 			<label class={ style.CN(prompt.Line, "mb-0 text-base") }>
 				<span class="text-primary" aria-hidden="true">&gt;</span>
 				<input

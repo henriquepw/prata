@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -289,4 +290,120 @@ func (w *webClient) newAccountMate() *webClient {
 	mate.cookie = &http.Cookie{Name: "session", Value: token}
 
 	return &mate
+}
+
+// weekRow is the row of the weekly view of the week starting on start, from its attributes on, "" when there is no
+// such row.
+func weekRow(body, start string) string {
+	_, rest, found := strings.Cut(body, `data-week="`+start+`"`)
+	if !found {
+		return ""
+	}
+
+	row, _, _ := strings.Cut(rest, "</li>")
+
+	return row
+}
+
+func TestWebMonth_WeeklyViewSumsTheDailyLimitsOfEachWeekCutAtTheMonth(t *testing.T) {
+	w := dailyBudget(t, "FIXED")
+	day := func(d int) time.Time { return time.Date(2020, 4, d, 12, 0, 0, 0, time.UTC) }
+	w.push(
+		w.spend("Despesas", 32000, day(1)),
+		w.spend("Despesas", 60000, day(5)),
+		w.spend("Despesas", 70001, day(12)),
+	)
+
+	body := get(w.handler, "/?month=2020-04&daily=week", w.cookie).Body.String()
+	// April 2020 starts on a Wednesday: weeks of 4, 7, 7, 7 and 5 days of R$ 100,00.
+	want := []struct{ start, tone, spent, limit string }{
+		{"2020-04-01", "green", "R$ 320,00", "R$ 400,00"},
+		{"2020-04-05", "yellow", "R$ 600,00", "R$ 700,00"},
+		{"2020-04-12", "red", "R$ 700,01", "R$ 700,00"},
+		{"2020-04-19", "gray", "R$ 0,00", "R$ 700,00"},
+		{"2020-04-26", "gray", "R$ 0,00", "R$ 500,00"},
+	}
+	for i, week := range want {
+		row := weekRow(body, week.start)
+		if !strings.Contains(row, `data-tone="`+week.tone+`"`) || !strings.Contains(row, week.spent) || !strings.Contains(row, "/ "+week.limit) {
+			t.Errorf("week %s = %q, want %s with %s / %s", week.start, row, week.tone, week.spent, week.limit)
+		}
+
+		if !strings.Contains(row, "semana "+string(rune('1'+i))+"/5") {
+			t.Errorf("week %s lacks its number: %q", week.start, row)
+		}
+	}
+
+	if strings.Contains(body, `data-date="2020-04-01"`) || strings.Count(body, "data-week=") != 5 {
+		t.Errorf("weekly view shows the days or a week out of the month: %s", body)
+	}
+
+	assertInOrder(t, body, `value="week" selected`)
+}
+
+func TestWebMonth_WeeklyViewDynamicSumsTheLimitEachDayHad(t *testing.T) {
+	w := dailyBudget(t, "DYNAMIC")
+	w.push(w.spend("Despesas", 20000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)))
+
+	// R$ 100,00, then R$ 2.800,00 over 29, 28 and 27 days.
+	row := weekRow(get(w.handler, "/?month=2020-04&daily=week", w.cookie).Body.String(), "2020-04-01")
+	if !strings.Contains(row, "/ R$ 400,25") || !strings.Contains(row, `data-tone="green"`) {
+		t.Errorf("first dynamic week = %q, want green against R$ 400,25", row)
+	}
+}
+
+func TestWebMonth_WeeklyViewMarksTheCurrentWeekAndGraysTheFutureOnes(t *testing.T) {
+	w := dailyBudget(t, "FIXED")
+	now := time.Now().UTC()
+	w.push(w.spend("Despesas", 1, now))
+
+	start := max(now.AddDate(0, 0, -int(now.Weekday())).Format(time.DateOnly), now.Format("2006-01")+"-01")
+	row := weekRow(get(w.handler, "/?daily=week", w.cookie).Body.String(), start)
+	if !strings.Contains(row, `data-tone="green" data-current>`) {
+		t.Errorf("current week = %q, want it marked and green", row)
+	}
+
+	next := time.Date(now.Year(), now.Month()+1, 1, 12, 0, 0, 0, time.UTC)
+	w.push(w.spend("Despesas", 99999, next))
+	if row := weekRow(get(w.handler, "/?daily=week&month="+next.Format("2006-01"), w.cookie).Body.String(), next.Format(time.DateOnly)); !strings.Contains(row, `data-tone="gray">`) {
+		t.Errorf("future week with spending = %q, want gray and not current", row)
+	}
+}
+
+func TestWebMonth_DailyViewIsTheDefaultAndTheFallbackOfAnUnknownView(t *testing.T) {
+	w := dailyBudget(t, "FIXED")
+	for _, path := range []string{"/?month=2020-04", "/?month=2020-04&daily=month"} {
+		body := get(w.handler, path, w.cookie).Body.String()
+		if !strings.Contains(body, `data-date="2020-04-01"`) || strings.Contains(body, "data-week=") || !strings.Contains(body, `value="" selected`) {
+			t.Errorf("%s does not show the daily view selected: %s", path, body)
+		}
+
+		if strings.Contains(body, "daily=week") {
+			t.Errorf("%s links carry the weekly view: %s", path, body)
+		}
+	}
+}
+
+func TestWebMonth_WeeklyViewCarriesOverLinksAndWrites(t *testing.T) {
+	w := dailyBudget(t, "FIXED")
+	body := get(w.handler, "/?month=2020-04&daily=week", w.cookie).Body.String()
+	for _, text := range []string{`href="/?month=2020-03&amp;daily=week"`, `href="/?month=2020-05&amp;daily=week"`, `&amp;category=`, `name="daily" value="week"`} {
+		if !strings.Contains(body, text) {
+			t.Errorf("weekly month lacks %q: %s", text, body)
+		}
+	}
+
+	assertInOrder(t, body, `&amp;category=`, `&amp;daily=week"`)
+
+	form := url.Values{"line": {"-45,90 padaria"}, "month": {"2020-04"}, "daily": {"week"}}
+	if fragment := w.submit(http.MethodPost, "/launch", form).Body.String(); !strings.Contains(fragment, `data-week="2020-04-01"`) {
+		t.Errorf("launch from the weekly view answers another view: %s", fragment)
+	}
+}
+
+func TestWebMonth_NoViewSelectWithoutMonthlyIncome(t *testing.T) {
+	w := newWebClient(t)
+	if body := get(w.handler, "/?month=2020-04&daily=week", w.cookie).Body.String(); strings.Contains(body, `id="daily-view"`) || strings.Contains(body, "data-week=") {
+		t.Errorf("month without income shows the view select or weeks: %s", body)
+	}
 }

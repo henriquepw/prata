@@ -52,6 +52,7 @@ type month struct {
 	Focus                              bool
 	Limit                              int
 	More                               bool
+	Weekly                             bool
 }
 
 // statementPage is how many entries the statement adds each time it opens, and shows at first.
@@ -120,17 +121,7 @@ func readDaily(sess store.Session, first time.Time, today string, usages []store
 			limit = max(0, dailyBudget-spentBefore) / int64(days-i)
 		}
 
-		cell := dailyCell{Date: date, Day: i + 1, Spent: spent[date], Limit: limit, Tone: "gray"}
-		switch {
-		case date > today || cell.Spent == 0:
-		case cell.Spent*100 <= limit*80:
-			cell.Tone = "green"
-		case cell.Spent <= limit:
-			cell.Tone = "yellow"
-		default:
-			cell.Tone = "red"
-		}
-
+		cell := dailyCell{Date: date, Day: i + 1, Spent: spent[date], Limit: limit, Tone: tone(spent[date], limit, date > today)}
 		spentBefore += cell.Spent
 		d.Cells = append(d.Cells, cell)
 	}
@@ -138,13 +129,40 @@ func readDaily(sess store.Session, first time.Time, today string, usages []store
 	return d
 }
 
-// dailyWeek is a Sunday-first week of the daily limit, cut short at the month's edges, with its totals and whether
-// today falls in it.
+// tone is the color of spent against limit: gray when still to come or nothing was spent, else by the share spent.
+func tone(spent, limit int64, isFuture bool) string {
+	switch {
+	case isFuture || spent == 0:
+		return "gray"
+	case spent*100 <= limit*80:
+		return "green"
+	case spent <= limit:
+		return "yellow"
+	default:
+		return "red"
+	}
+}
+
+// share is the rounded percent of limit that spent is, 0 with no limit.
+func share(spent, limit int64) int64 {
+	if limit == 0 {
+		return 0
+	}
+
+	return (spent*100 + limit/2) / limit
+}
+
+// dailyWeek is a Sunday-first week of the daily limit, cut short at the month's edges, with its totals, their Tone
+// as a day's, and whether today falls in it.
 type dailyWeek struct {
 	Cells        []dailyCell
 	Spent, Limit int64
+	Tone         string
 	Current      bool
 }
+
+// percent is the rounded share of the Limit the week spent, 0 with no limit.
+func (w dailyWeek) percent() int64 { return share(w.Spent, w.Limit) }
 
 // weeks splits the month into its weeks as the calendar lines them up.
 func (d daily) weeks(today string) []dailyWeek {
@@ -155,6 +173,7 @@ func (d daily) weeks(today string) []dailyWeek {
 			week.Spent, week.Limit, week.Current = week.Spent+c.Spent, week.Limit+c.Limit, week.Current || c.Date == today
 		}
 
+		week.Tone = tone(week.Spent, week.Limit, week.Cells[0].Date > today)
 		weeks = append(weeks, week)
 		i += len(week.Cells)
 	}
@@ -173,13 +192,7 @@ func (d daily) spent() int64 {
 }
 
 // percent is the rounded share of the Limit the day spent, 0 with no limit.
-func (c dailyCell) percent() int64 {
-	if c.Limit == 0 {
-		return 0
-	}
-
-	return (c.Spent*100 + c.Limit/2) / c.Limit
-}
+func (c dailyCell) percent() int64 { return share(c.Spent, c.Limit) }
 
 // yearMonth is the month shown, as YYYY-MM.
 func (m month) yearMonth() string { return m.Month.Format(monthLayout) }
@@ -319,6 +332,9 @@ func statementLimit(r *http.Request) int {
 	return max(limit, statementPage)
 }
 
+// isWeekly reports whether ?daily= asks for the weekly view of the daily limit; anything else is the daily one.
+func isWeekly(r *http.Request) bool { return r.FormValue("daily") == "week" }
+
 // shownMonth is the month in ?month=YYYY-MM, or the current one, in now's location.
 func shownMonth(r *http.Request, now time.Time) time.Time {
 	shown, err := time.ParseInLocation(monthLayout, r.FormValue("month"), now.Location())
@@ -330,7 +346,7 @@ func shownMonth(r *http.Request, now time.Time) time.Time {
 }
 
 // Home is the Month screen of ?month=YYYY-MM, the current month in the user's time zone by default, with the statement
-// narrowed to ?category=<id>.
+// narrowed to ?category=<id> and the daily limit in the view of ?daily=.
 func (p Page) Home(w http.ResponseWriter, r *http.Request) {
 	s, ok := p.shell(w, r, "nav.month")
 	if !ok {
@@ -343,7 +359,7 @@ func (p Page) Home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page.Flash = s.Flash
+	page.Flash, page.Weekly = s.Flash, isWeekly(r)
 	session.Render(w, r, http.StatusOK, monthPage(s, page))
 }
 
@@ -384,7 +400,7 @@ func (p Page) renderMonth(w http.ResponseWriter, r *http.Request, status int, fl
 		return
 	}
 
-	page.Flash, page.Error, page.Focus = flash, message, r.URL.Path == "/launch"
+	page.Flash, page.Error, page.Focus, page.Weekly = flash, message, r.URL.Path == "/launch", isWeekly(r)
 	session.Render(w, r, status, monthSwap(layout.Props{Username: sess.Username, Balance: balance}, page))
 }
 
