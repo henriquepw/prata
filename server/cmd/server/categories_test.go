@@ -195,7 +195,7 @@ func TestSignup_SeedsTheInitialCategoriesInThePull(t *testing.T) {
 		got[o.Payload["name"].(string)] = marks{o.Payload["is_daily"].(float64), o.Payload["is_default"].(float64)}
 	}
 
-	want := map[string]marks{"Gastos fixos": {0, 0}, "Investimento": {0, 0}, "Meta": {0, 0}, "Livre": {1, 1}}
+	want := map[string]marks{"Investimento": {0, 0}, "Meta": {0, 0}, "Despesas": {1, 1}}
 	if !maps.Equal(got, want) {
 		t.Errorf("initial categories = %v, want %v", got, want)
 	}
@@ -214,7 +214,7 @@ func TestWebCategories_DefaultCategoryIsNotDeletable(t *testing.T) {
 	}
 
 	edit := get(w.handler, "/categories/"+w.defaultID, w.cookie).Body.String()
-	if !strings.Contains(edit, "Livre") || strings.Contains(edit, `hx-delete`) {
+	if !strings.Contains(edit, "Despesas") || strings.Contains(edit, `hx-delete`) {
 		t.Errorf("default category sheet = %s, want it alive without a delete action", edit)
 	}
 
@@ -314,7 +314,7 @@ func TestWebCategories_MarkingAnotherDefaultTakesTheMarkFromTheCurrentOne(t *tes
 	ops := w.newOps()
 	if len(ops) != 2 || ops[0].EntityID != w.defaultID || ops[0].Payload["is_default"] != float64(0) ||
 		ops[1].EntityID != meta || ops[1].Payload["is_default"] != float64(1) {
-		t.Fatalf("ops after marking Meta = %+v, want Livre unmarked then Meta marked", ops)
+		t.Fatalf("ops after marking Meta = %+v, want Despesas unmarked then Meta marked", ops)
 	}
 
 	w.mustSubmit(http.MethodDelete, "/categories/"+w.defaultID, nil)
@@ -340,6 +340,6 @@ func TestPush_KeepsExactlyOneDefaultCategory(t *testing.T) {
 
 	ops := w.newOps()
 	if len(ops) != 2 || ops[0].EntityID != w.defaultID || ops[0].Payload["is_default"] != float64(0) || ops[1].EntityID != categoryID {
-		t.Errorf("pulled ops = %+v, want Livre unmarked then the new default", ops)
+		t.Errorf("pulled ops = %+v, want Despesas unmarked then the new default", ops)
 	}
 }

@@ -21,14 +21,14 @@ func newEnglishClient(t *testing.T) *webClient {
 
 func TestWebEnglish_Categories(t *testing.T) {
 	w := newEnglishClient(t)
-	w.assertBody("/categories", "Categories", "+ new [n]", "Livre")
+	w.assertBody("/categories", "Categories", "+ new [n]", "Despesas")
 
 	w.mustSubmit(http.MethodPost, "/categories", categoryForm("Mercado", "GREEN", "0"))
 	id := w.newOps()[0].EntityID
 	w.assertBody("/categories", "Mercado", "Monthly income", "set the monthly income to split it among the categories", "&gt; save split")
 
-	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("1.000,00", "value", map[string]string{"Livre": "1.000,00"}))
-	w.assertBody("/categories", "edit in", "Livre in %", "Livre in amount", "closed at 100%", "editing in %: changing the income keeps the %")
+	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("1.000,00", "value", map[string]string{"Despesas": "1.000,00"}))
+	w.assertBody("/categories", "edit in", "Despesas in %", "Despesas in amount", "closed at 100%", "editing in %: changing the income keeps the %")
 	w.assertBody("/categories/"+id, "Edit category", "Color", "green", "Cancel", "Delete", "Daily",
 		"delete this category? Its transactions and recurrences move to the default category.", "yes, delete", "no", "&gt; Save", `data-busy="saving"`, `aria-label="Close"`)
 	w.assertBody("/categories/new", "New category")

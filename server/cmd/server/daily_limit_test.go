@@ -39,7 +39,7 @@ func dayLimit(body, date string) string {
 	return limit
 }
 
-// dailyBudget is a monthly income of R$ 3.000,00, all of it on Livre, the only daily category, in mode; DYNAMIC is the
+// dailyBudget is a monthly income of R$ 3.000,00, all of it on Despesas, the only daily category, in mode; DYNAMIC is the
 // default and is left untouched.
 func dailyBudget(t *testing.T, mode string) *webClient {
 	t.Helper()
@@ -48,7 +48,7 @@ func dailyBudget(t *testing.T, mode string) *webClient {
 		w.setDailyMode(mode)
 	}
 
-	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Livre": "3.000,00"}))
+	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Despesas": "3.000,00"}))
 
 	return w
 }
@@ -70,13 +70,13 @@ func TestWebMonth_DailyLimitPanelColorsTheDaysByTheShareOfTheLimit(t *testing.T)
 	loc := time.FixedZone("tz", 0)
 	day := func(d int) time.Time { return time.Date(2020, 4, d, 12, 0, 0, 0, loc) }
 	w.push(
-		w.spend("Livre", 8000, day(1)),
-		w.spend("Livre", 8001, day(2)),
-		w.spend("Livre", 10000, day(3)),
-		w.spend("Livre", 10001, day(4)),
-		w.spend("Livre", 5000, day(5)),
-		w.spend("Livre", 3001, day(5)),
-		w.spend("Gastos fixos", 99999, day(6)),
+		w.spend("Despesas", 8000, day(1)),
+		w.spend("Despesas", 8001, day(2)),
+		w.spend("Despesas", 10000, day(3)),
+		w.spend("Despesas", 10001, day(4)),
+		w.spend("Despesas", 5000, day(5)),
+		w.spend("Despesas", 3001, day(5)),
+		w.spend("Investimento", 99999, day(6)),
 	)
 
 	body := get(w.handler, "/?month=2020-04", w.cookie).Body.String()
@@ -100,8 +100,8 @@ func TestWebMonth_DailyLimitPanelColorsTheDaysByTheShareOfTheLimit(t *testing.T)
 func TestWebMonth_DailyLimitTooltipTellsWhatIsLeftOrOverAndHowTheLimitIsMade(t *testing.T) {
 	w := dailyBudget(t, "FIXED")
 	w.push(
-		w.spend("Livre", 8000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
-		w.spend("Livre", 15000, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 8000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 15000, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
 	)
 
 	body := get(w.handler, "/?month=2020-04", w.cookie).Body.String()
@@ -115,7 +115,7 @@ func TestWebMonth_DailyLimitPanelGraysAFutureDayEvenWithSpending(t *testing.T) {
 	w := dailyBudget(t, "FIXED")
 	future := time.Now().UTC().AddDate(0, 1, 0)
 	first := time.Date(future.Year(), future.Month(), 1, 12, 0, 0, 0, time.UTC)
-	w.push(w.spend("Livre", 99999, first))
+	w.push(w.spend("Despesas", 99999, first))
 
 	body := get(w.handler, "/?month="+first.Format("2006-01"), w.cookie).Body.String()
 	if got := dayTone(body, first.Format(time.DateOnly)); got != "gray" {
@@ -125,7 +125,7 @@ func TestWebMonth_DailyLimitPanelGraysAFutureDayEvenWithSpending(t *testing.T) {
 
 func TestWebMonth_DailyLimitPanelCutsTheDaysInTheUsersTimeZone(t *testing.T) {
 	w := dailyBudget(t, "FIXED")
-	w.push(w.spend("Livre", 5000, time.Date(2020, 4, 8, 1, 0, 0, 0, time.UTC))) // 22:00 of the 7th in São Paulo
+	w.push(w.spend("Despesas", 5000, time.Date(2020, 4, 8, 1, 0, 0, 0, time.UTC))) // 22:00 of the 7th in São Paulo
 	tz := &http.Cookie{Name: "tz", Value: "America/Sao_Paulo"}
 
 	body := get(w.handler, "/?month=2020-04", w.cookie, tz).Body.String()
@@ -140,7 +140,7 @@ func TestWebMonth_DailyLimitPanelCutsTheDaysInTheUsersTimeZone(t *testing.T) {
 
 func TestWebMonth_DailyLimitPanelInvitesToDefineTheIncomeWhenThereIsNone(t *testing.T) {
 	w := newWebClient(t)
-	w.push(w.spend("Livre", 5000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)))
+	w.push(w.spend("Despesas", 5000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)))
 
 	body := get(w.handler, "/?month=2020-04", w.cookie).Body.String()
 	if got := dayTone(body, "2020-04-01"); got != "" {
@@ -153,14 +153,14 @@ func TestWebMonth_DailyLimitPanelInvitesToDefineTheIncomeWhenThereIsNone(t *test
 func TestWebMonth_DailyLimitPanelTruncatesTheLimitToTheCentAndRedsAnyDayOverAZeroLimit(t *testing.T) {
 	w := newWebClient(t)
 	w.setDailyMode("FIXED")
-	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Gastos fixos": "1.000,00", "Livre": "2.000,00"}))
-	w.push(w.spend("Livre", 100, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)))
+	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Investimento": "1.000,00", "Despesas": "2.000,00"}))
+	w.push(w.spend("Despesas", 100, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)))
 
 	if body := get(w.handler, "/?month=2020-04", w.cookie).Body.String(); !strings.Contains(body, "R$ 66,66") {
 		t.Errorf("page lacks the limit R$ 66,66 of R$ 2.000,00 over 30 days: %s", body)
 	}
 
-	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Gastos fixos": "3.000,00", "Livre": "0,00"}))
+	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("3.000,00", "value", map[string]string{"Investimento": "3.000,00", "Despesas": "0,00"}))
 
 	if got := dayTone(get(w.handler, "/?month=2020-04", w.cookie).Body.String(), "2020-04-01"); got != "red" {
 		t.Errorf("tone of spending over a zero limit = %q, want red", got)
@@ -171,9 +171,9 @@ func TestWebMonth_DailyLimitDynamicSpreadsTheBalanceOverTheRemainingDays(t *test
 	w := dailyBudget(t, "DYNAMIC")
 	w.assertSelectedDailyMode("DYNAMIC")
 	w.push(
-		w.spend("Livre", 20000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
-		w.spend("Livre", 5000, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
-		w.spend("Gastos fixos", 99999, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 20000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 5000, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
+		w.spend("Investimento", 99999, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
 	)
 
 	body := get(w.handler, "/?month=2020-04", w.cookie).Body.String()
@@ -196,7 +196,7 @@ func TestWebMonth_DailyLimitDynamicSpreadsTheBalanceOverTheRemainingDays(t *test
 func TestWebMonth_DailyLimitDynamicFutureDaysUseTheLimitOfToday(t *testing.T) {
 	w := dailyBudget(t, "DYNAMIC")
 	now := time.Now().UTC()
-	w.push(w.spend("Livre", 50000, now))
+	w.push(w.spend("Despesas", 50000, now))
 
 	body := get(w.handler, "/?month="+now.Format("2006-01"), w.cookie).Body.String()
 	today := dayLimit(body, now.Format(time.DateOnly))
@@ -209,8 +209,8 @@ func TestWebMonth_DailyLimitDynamicFutureDaysUseTheLimitOfToday(t *testing.T) {
 func TestWebMonth_DailyLimitDynamicNegativeBalanceIsALimitOfZero(t *testing.T) {
 	w := dailyBudget(t, "DYNAMIC")
 	w.push(
-		w.spend("Livre", 310000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
-		w.spend("Livre", 1, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 310000, time.Date(2020, 4, 1, 12, 0, 0, 0, time.UTC)),
+		w.spend("Despesas", 1, time.Date(2020, 4, 2, 12, 0, 0, 0, time.UTC)),
 	)
 
 	body := get(w.handler, "/?month=2020-04", w.cookie).Body.String()

@@ -171,7 +171,7 @@ func TestSheetLifecycle(t *testing.T) {
 		form       url.Values
 		invalid    url.Values
 	}{
-		{"/categories", "/categories", url.Values{"name": {"Mercado"}, "color": {"BLUE"}}, url.Values{"name": {""}, "color": {"BLUE"}}},
+		{"/categories", "/categories", url.Values{"name": {"Aluguel"}, "color": {"BLUE"}}, url.Values{"name": {""}, "color": {"BLUE"}}},
 		{"/tags", "/tags", url.Values{"name": {"Viagem"}, "start_at": {today}}, url.Values{"name": {"Viagem"}, "start_at": {"x"}}},
 		{"/recurrences", "/recurrences", url.Values{"description": {"Aluguel"}, "kind": {"OUTCOME"}, "amount": {"10,00"}, "day": {"5"}, "start_at": {today}}, url.Values{"kind": {"OUTCOME"}, "amount": {"0"}, "day": {"5"}, "start_at": {today}}},
 		{"/transactions", "/", url.Values{"description": {"Pão"}, "kind": {"OUTCOME"}, "amount": {"3,50"}, "occurred_at": {today}}, url.Values{"kind": {"OUTCOME"}, "amount": {"abc"}, "occurred_at": {today}}},

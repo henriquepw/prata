@@ -100,7 +100,7 @@ func TestWebSettings_AmountsAreTypedAndShownInTheNumberFormat(t *testing.T) {
 	tz := &http.Cookie{Name: "tz", Value: "America/Sao_Paulo"}
 	w.mustSubmit(http.MethodPost, "/settings", settingsForm("DD/MM/YYYY", "1,234.56"))
 
-	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("1,234.56", "value", map[string]string{"Livre": "1,234.56"}))
+	w.mustSubmit(http.MethodPost, "/budget", w.budgetForm("1,234.56", "value", map[string]string{"Despesas": "1,234.56"}))
 	category := w.newOps()[0]
 	w.mustSubmit(http.MethodPost, "/transactions", transactionForm("Feira", "OUTCOME", "1,234.56", "2026-07-15", "", ""), tz)
 	transaction := w.newOps()[0]

@@ -60,15 +60,14 @@ func (s *Store) Category(ctx context.Context, accountID, id id.ID) (Category, er
 	return category, nil
 }
 
-// initialCategories are the categories every account is born with; Livre is the default and the only daily one.
+// initialCategories are the categories every account is born with; Despesas is the default and the only daily one.
 var initialCategories = []struct {
 	name, color        string
 	isDaily, isDefault int
 }{
-	{"Gastos fixos", "BLUE", 0, 0},
 	{"Investimento", "GREEN", 0, 0},
 	{"Meta", "YELLOW", 0, 0},
-	{"Livre", "GRAY", 1, 1},
+	{"Despesas", "GRAY", 1, 1},
 }
 
 // seedCategories creates the initial categories as CATEGORY CREATE ops from the actor's device, so a new device pulls them.

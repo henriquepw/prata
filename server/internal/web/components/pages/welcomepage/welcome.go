@@ -21,7 +21,7 @@ func New(db *store.Store) Page { return Page{db: db} }
 
 // suggestedDivision is the suggested division: the hundredths of a percent of the monthly income that go to each
 // initial category. Nothing of it is stored as a percentage; the screen only fills the form with it.
-var suggestedDivision = map[string]int64{"Gastos fixos": 5000, "Investimento": 2000, "Meta": 1500, "Livre": 1500}
+var suggestedDivision = map[string]int64{"Despesas": 6500, "Investimento": 2000, "Meta": 1500}
 
 // Welcome is the welcome screen after a signup: the division form in percent, filled with the suggested division, and the
 // daily limit mode, dynamic.

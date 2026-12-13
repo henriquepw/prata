@@ -139,10 +139,10 @@ templ monthBar(page month) {
 
 var weekdays = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
 
-// dailyBudget is the slot of the daily limit panel: the daily limit mode and the budget it spreads over the month.
+// dailyBudget is the slot of the daily limit panel: what the month spent on the daily categories, out of their budget.
 templ dailyBudget(d daily) {
 	if d.Defined {
-		<span class={ monthKeys }>{ l10n.T(ctx, "month.daily_budget", prefs.Money(ctx, d.Budget)) }</span>
+		<span class={ monthKeys }>{ l10n.T(ctx, "month.daily_budget", prefs.Money(ctx, d.spent()), prefs.Money(ctx, d.Budget)) }</span>
 	}
 }
 

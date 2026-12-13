@@ -162,6 +162,16 @@ func (d daily) weeks(today string) []dailyWeek {
 	return weeks
 }
 
+// spent is what the month spent on the daily categories.
+func (d daily) spent() int64 {
+	var spent int64
+	for _, c := range d.Cells {
+		spent += c.Spent
+	}
+
+	return spent
+}
+
 // percent is the rounded share of the Limit the day spent, 0 with no limit.
 func (c dailyCell) percent() int64 {
 	if c.Limit == 0 {

@@ -12,7 +12,7 @@ import (
 )
 
 // seededOps is how many ops signup leaves in the oplog: the account's initial categories.
-const seededOps = 4
+const seededOps = 3
 
 func newActor(t *testing.T) (*store.Store, store.Actor) {
 	t.Helper()

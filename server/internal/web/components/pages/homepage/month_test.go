@@ -27,3 +27,10 @@ func TestDailyWeeks(t *testing.T) {
 		t.Fatalf("second week = %+v", weeks[1])
 	}
 }
+
+func TestDailySpent(t *testing.T) {
+	d := daily{Budget: 100, Cells: []dailyCell{{Spent: 30}, {Spent: 90}}}
+	if got := d.spent(); got != 120 {
+		t.Fatalf("spent = %d, want 120", got)
+	}
+}

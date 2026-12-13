@@ -188,7 +188,7 @@ func TestWebTransactions_DeletedCategoryAndTag(t *testing.T) {
 	w.mustSubmit(http.MethodDelete, "/tags/"+tagID, nil)
 	w.newOps()
 
-	if body := get(w.handler, "/?month=2026-07", w.cookie).Body.String(); !strings.Contains(body, "Livre") {
+	if body := get(w.handler, "/?month=2026-07", w.cookie).Body.String(); !strings.Contains(body, "Despesas") {
 		t.Errorf("list lacks the default category the transaction moved to: %s", body)
 	}
 

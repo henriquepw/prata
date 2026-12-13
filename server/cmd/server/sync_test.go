@@ -17,7 +17,7 @@ import (
 )
 
 // seededOps is how many ops the first account's signup leaves in the oplog: its initial categories.
-const seededOps = 4
+const seededOps = 3
 
 const (
 	categoryID    = "01JXQ8Z7000000000000000000"

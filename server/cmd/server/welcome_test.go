@@ -10,7 +10,7 @@ import (
 // welcomeForm is the income and categories form: the monthly income, the percentages of the suggested division and the
 // daily limit mode.
 func (w *webClient) welcomeForm(income, mode string) url.Values {
-	form := w.budgetForm(income, "percent", map[string]string{"Gastos fixos": "50,00", "Investimento": "20,00", "Meta": "15,00", "Livre": "15,00"})
+	form := w.budgetForm(income, "percent", map[string]string{"Investimento": "20,00", "Meta": "15,00", "Despesas": "65,00"})
 	form.Set("daily_limit_mode", mode)
 
 	return form
@@ -20,7 +20,7 @@ func TestWebWelcome_ShowsTheSuggestedDivisionAndDynamicModeWithoutTheAppNavigati
 	w := newWebClient(t)
 
 	body := get(w.handler, "/welcome", w.cookie).Body.String()
-	for _, text := range []string{"Gastos fixos", "Investimento", "Meta", "Livre", `value="50,00"`, `value="20,00"`, `value="15,00"`,
+	for _, text := range []string{"Investimento", "Meta", "Despesas", `value="65,00"`, `value="20,00"`, `value="15,00"`,
 		`name="income"`, `name="daily_limit_mode"`, `value="DYNAMIC" checked`, `data-mode="percent"`, `href="/"`} {
 		if !strings.Contains(body, text) {
 			t.Errorf("welcome lacks %q: %s", text, body)
@@ -39,7 +39,7 @@ func TestWebWelcome_WithoutSessionRedirectsToSetup(t *testing.T) {
 	assertRedirect(t, postForm(handler, "/welcome", url.Values{}), "/setup")
 }
 
-func TestWebWelcome_SavesTheDivisionThatClosesTheIncomeWithTheRemainderOnLivreAndTheMode(t *testing.T) {
+func TestWebWelcome_SavesTheDivisionThatClosesTheIncomeWithTheRemainderOnDespesasAndTheMode(t *testing.T) {
 	w := newWebClient(t)
 
 	response := postForm(w.handler, "/welcome", w.welcomeForm("1.000,01", "FIXED"), w.cookie)
@@ -47,7 +47,7 @@ func TestWebWelcome_SavesTheDivisionThatClosesTheIncomeWithTheRemainderOnLivreAn
 		t.Fatalf("welcome save = %d to %q, want %d to /: %s", response.Code, response.Header().Get("Location"), http.StatusSeeOther, response.Body)
 	}
 
-	w.assertBody("/categories", `value="1.000,01"`, "R$ 500,00", "R$ 200,00", "R$ 150,00", "R$ 150,01", "fechado em 100%")
+	w.assertBody("/categories", `value="1.000,01"`, "R$ 650,01", "R$ 200,00", "R$ 150,00", "fechado em 100%")
 	w.assertSelectedDailyMode("FIXED")
 }
 
