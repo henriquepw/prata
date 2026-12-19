@@ -375,18 +375,12 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expi
 	http.SetCookie(w, cookie)
 }
 
-// shell reads what the console chrome shows on every authenticated page: the ticker's balance and the user, at
+// shell reads what the console chrome shows on every authenticated page: the user, at
 // now in the user's time zone, and takes the row to flash out of its cookie. title is the i18n key of the screen's
 // name, as "nav.devices".
 func (h handler) shell(w http.ResponseWriter, r *http.Request, title string) (layout.Props, bool) {
 	sess, now := session.From(r.Context()), time.Now().In(session.Location(r))
-	balance, err := layout.ReadBalance(r.Context(), h.db, sess.AccountID, now)
-	if err != nil {
-		session.InternalError(w, "reading balance", err)
-		return layout.Props{}, false
-	}
-
-	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Username: sess.Username, Now: now, Balance: balance}
+	s := layout.Props{Title: l10n.T(r.Context(), title), Path: r.URL.Path, Username: sess.Username, Now: now}
 	if cookie, err := r.Cookie(session.FlashCookie); err == nil {
 		s.Flash = cookie.Value
 		http.SetCookie(w, &http.Cookie{Name: session.FlashCookie, Path: r.URL.Path, MaxAge: -1})

@@ -127,11 +127,10 @@ templ monthPage(s layout.Props, page month) {
 	}
 }
 
-// monthSwap is the answer of a write in place: the month, with the ticker and the balance line out of band.
+// monthSwap is the answer of a write in place: the month, with the ticker out of band.
 templ monthSwap(s layout.Props, page month) {
 	@monthContent(page)
 	@layout.Ticker(s, true)
-	@layout.BalanceLine(s.Balance, true)
 }
 
 // monthBar is "‹ November 2026 ›", with "[this month]" away from it and the [ ] keys on the right.

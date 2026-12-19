@@ -12,20 +12,6 @@ type CategoryUsage struct {
 	Used int64 `db:"used"`
 }
 
-// RealizedBalance is v_balance_realized scoped to the account: INCOME minus OUTCOME of its live transactions, in cents.
-func (s *Store) RealizedBalance(ctx context.Context, accountID id.ID) (int64, error) {
-	query := `
-		SELECT COALESCE(SUM(CASE kind WHEN 'INCOME' THEN amount ELSE -amount END), 0)
-		FROM transactions
-		WHERE account_id = ? AND deleted_at IS NULL
-	`
-
-	var balance int64
-	err := s.GetContext(ctx, &balance, query, accountID)
-
-	return balance, err
-}
-
 // BalanceBefore is INCOME minus OUTCOME of the account's live transactions with occurred_at before before, RFC 3339
 // in UTC, in cents.
 func (s *Store) BalanceBefore(ctx context.Context, accountID id.ID, before string) (int64, error) {

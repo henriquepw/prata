@@ -365,7 +365,7 @@ func TestWebMonth_ConfirmAlreadyConfirmed(t *testing.T) {
 	}
 }
 
-func TestWebTicker_ConfirmAndLaunchSwapTheTickerAndTheBalanceLine(t *testing.T) {
+func TestWebTicker_ConfirmAndLaunchSwapTheTicker(t *testing.T) {
 	w := newWebClient(t)
 	now := time.Now().UTC()
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -374,7 +374,7 @@ func TestWebTicker_ConfirmAndLaunchSwapTheTickerAndTheBalanceLine(t *testing.T) 
 	shown := url.Values{"month": {month.Format("2006-01")}}
 
 	fragment := w.submit(http.MethodPost, "/recurrences/"+salary+"/occurrences/"+month.Format(time.DateOnly), shown).Body.String()
-	for _, text := range []string{`id="ticker" hx-swap-oob="true"`, `id="mbal" hx-swap-oob="true"`, "Realizado</dt><dd>R$ 1.000,00", "Pendentes</dt><dd>0"} {
+	for _, text := range []string{`id="ticker" hx-swap-oob="true"`} {
 		if !strings.Contains(fragment, text) {
 			t.Errorf("confirm on the row lacks %q: %s", text, fragment)
 		}
@@ -386,12 +386,12 @@ func TestWebTicker_ConfirmAndLaunchSwapTheTickerAndTheBalanceLine(t *testing.T) 
 
 	shown.Set("line", "+50")
 	fragment = w.submit(http.MethodPost, "/launch", shown).Body.String()
-	if strings.Count(fragment, "hx-swap-oob") != 2 || strings.Count(fragment, "Realizado</dt><dd>R$ 1.050,00") != 1 {
-		t.Errorf("launch lacks the ticker and the balance line at R$ 1.050,00: %s", fragment)
+	if strings.Count(fragment, "hx-swap-oob") != 1 {
+		t.Errorf("launch lacks the ticker: %s", fragment)
 	}
 }
 
-func TestWebTicker_ShowsBalancesAndPendingOnEveryPage(t *testing.T) {
+func TestWebTicker_ShowsUserAndMonthShowsPendingOnMobile(t *testing.T) {
 	w := newWebClient(t)
 	now := time.Now().UTC()
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -410,15 +410,6 @@ func TestWebTicker_ShowsBalancesAndPendingOnEveryPage(t *testing.T) {
 	body := get(w.handler, "/categories", w.cookie).Body.String()
 	if !strings.Contains(body, newSignup().Username) {
 		t.Errorf("categories ticker lacks the user: %s", body)
-	}
-
-	start := strings.Index(body, `aria-label="Saldo"`)
-	line := body[max(start, 0):]
-	line = line[:strings.Index(line, "</dl>")+1]
-	for _, text := range []string{"Realizado", "R$ 5.000,00", "Projetado", "R$ 5.800,00", "Pendentes</dt><dd>3", "[2]"} {
-		if start < 0 || !strings.Contains(line, text) {
-			t.Errorf("categories balance line lacks %q: %s", text, line)
-		}
 	}
 
 	page := get(w.handler, "/", w.cookie).Body.String()

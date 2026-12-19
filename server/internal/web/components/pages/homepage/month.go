@@ -394,14 +394,8 @@ func (p Page) renderMonth(w http.ResponseWriter, r *http.Request, status int, fl
 		return
 	}
 
-	balance, err := layout.ReadBalance(r.Context(), p.db, sess.AccountID, now)
-	if err != nil {
-		session.InternalError(w, "reading balance", err)
-		return
-	}
-
 	page.Flash, page.Error, page.Focus, page.Weekly = flash, message, r.URL.Path == "/launch", isWeekly(r)
-	session.Render(w, r, status, monthSwap(layout.Props{Username: sess.Username, Balance: balance}, page))
+	session.Render(w, r, status, monthSwap(layout.Props{Username: sess.Username}, page))
 }
 
 // totals is the INCOME and the OUTCOME sums of transactions, in cents.

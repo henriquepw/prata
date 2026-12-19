@@ -8,8 +8,8 @@ import (
 
 	"github.com/henriquepw/prata/server/internal/l10n"
 	"github.com/henriquepw/prata/server/internal/store"
-	"github.com/henriquepw/prata/server/internal/web/components/ui/badge"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/empty"
+	"github.com/henriquepw/prata/server/internal/web/components/ui/icon"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/panel"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/prompt"
 	"github.com/henriquepw/prata/server/internal/web/components/ui/sheet"
@@ -19,13 +19,6 @@ import (
 	"github.com/henriquepw/prata/server/internal/web/session"
 )
 
-// Balance is what the ticker shows: the account's realized balance, the occurrences still pending up to the end of
-// this month and the projected balance, which is the realized one plus every pending occurrence.
-type Balance struct {
-	Realized, Projected int64
-	Pending             []Occurrence
-}
-
 // Occurrence is a pending occurrence of a recurrence, Overdue when its date is before today.
 type Occurrence struct {
 	Recurrence store.Recurrence
@@ -33,27 +26,14 @@ type Occurrence struct {
 	Overdue    bool
 }
 
-// Overdue counts the pending occurrences that are overdue.
-func (b Balance) Overdue() int {
-	count := 0
-	for _, pending := range b.Pending {
-		if pending.Overdue {
-			count++
-		}
-	}
-
-	return count
-}
-
 // Props is what the console chrome shows on every authenticated page: the screen title, the current path, the
-// user's username, the clock's first tick and the ticker's balance. Flash is the id of the row a sheet just saved,
+// user's username and the clock's first tick. Flash is the id of the row a sheet just saved,
 // which the page marks with data-flash.
 type Props struct {
 	Title    string
 	Path     string
 	Username string
 	Now      time.Time
-	Balance  Balance
 	Flash    string
 }
 
@@ -146,7 +126,7 @@ templ HeadScript() {
 		    filter('')
 		  }, true)
 		  addEventListener('click', e => (e.target.id === 'launcher' || e.target.closest('#launcher [role=option]')) && document.getElementById('launcher').close())
-		  addEventListener('click', e => e.target.id === 'sheet' && e.clientX < e.target.getBoundingClientRect().left && e.target.close())
+		  addEventListener('click', e => e.target.matches('dialog.sheet') && e.clientX < e.target.getBoundingClientRect().left && e.target.close())
 			  addEventListener('keydown', e => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.querySelector('#sheet[open] form')?.requestSubmit())
 		  addEventListener('keydown', e => {
 		    const launcher = document.getElementById('launcher')
@@ -229,29 +209,16 @@ templ Layout(s Props) {
 			<div class="@container/console flex h-full flex-col text-xs">
 				<header class="sbar relative flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 whitespace-nowrap @max-2xl/console:py-0">
 					<div class="truncate uppercase tracking-wider"><span class="font-bold before:text-primary before:content-['▌']">Prata</span> <span class="@max-2xl/console:hidden"><span class="text-muted-foreground">{ "//" }</span> { s.Title }</span></div>
-					<div class="flex overflow-hidden whitespace-nowrap @max-2xl/console:flex-none">
-						<div class="contents @max-2xl/console:hidden">
-							@Ticker(s, false)
-						</div>
-						<div class={ tickerCell, "@max-2xl/console:gap-0 @max-2xl/console:px-0" }>
-							<button type="button" class={ style.TextAction } hx-get="/settings" hx-target="#sheet">{ "["+l10n.T(ctx, "nav.settings")+"]" }</button>
-							<button type="button" class={ style.TextAction } onclick={ templ.JSUnsafeFuncCall(cycleTheme) }>{ l10n.T(ctx, "layout.theme") }</button>
-							<form id="logout" method="post" action="/logout" class="inline"><button type="submit" class={ style.TextAction }>{ l10n.T(ctx, "layout.sign_out") }</button></form>
+					<div class="flex overflow-hidden whitespace-nowrap @max-2xl/console:hidden">
+						@Ticker(s, false)
+						<div class={ tickerCell }>
+							@accountActions()
 						</div>
 					</div>
+					<button type="button" class={ style.TextAction, "hidden @max-2xl/console:inline-flex" } aria-label={ l10n.T(ctx, "layout.menu") } aria-haspopup="dialog" aria-controls="menu" onclick="document.getElementById('menu').showModal()">
+						@icon.Menu(icon.Props{Size: 16})
+					</button>
 				</header>
-				@BalanceLine(s.Balance, false)
-				<nav class="hidden gap-2 overflow-x-auto border-b border-line px-4 text-xs whitespace-nowrap [scrollbar-width:none] @max-2xl/console:flex" aria-label={ l10n.T(ctx, "nav.label") }>
-					for i, item := range nav {
-						<a
-							href={ templ.SafeURL(item.Href) }
-							if item.Href == s.Path {
-								aria-current="page"
-							}
-							class={ "inline-flex min-h-11 items-center gap-1 px-3 uppercase tracking-wider aria-[current=page]:bg-foreground aria-[current=page]:text-background", style.Inverted }
-						><span class="text-primary">{ strconv.Itoa(i + 1) }</span>{ l10n.T(ctx, item.Label) }</a>
-					}
-				</nav>
 				<div class="flex min-h-0 flex-1">
 					<nav class="flex w-46 flex-none flex-col border-r border-line-soft py-5 @max-2xl/console:hidden" aria-label={ l10n.T(ctx, "nav.label") }>
 						for i, item := range nav {
@@ -261,8 +228,10 @@ templ Layout(s Props) {
 								if item.Href == s.Path {
 									aria-current="page"
 								}
-								class={ "group flex border-l-3 border-transparent px-4 py-2.5 text-xs uppercase tracking-widest aria-[current=page]:border-primary aria-[current=page]:bg-line-soft", style.Inverted }
-							><span class="w-8 flex-none text-muted-foreground group-hover:text-inherit">{ fmt.Sprintf("%02d", i+1) }</span>{ l10n.T(ctx, item.Label) }</a>
+								class={ railLink }
+							>
+								@railLabel(i, item)
+							</a>
 						}
 					</nav>
 					<main class="flex min-w-0 flex-1 flex-col gap-5 overflow-auto px-4 pt-8 pb-10 @max-2xl/console:px-3">
@@ -291,6 +260,7 @@ templ Layout(s Props) {
 			</div>
 		</div>
 		@launcher(nav)
+		@menu(s.Path)
 		@sheet.Dialog(s.Title)
 	}
 }
@@ -309,30 +279,48 @@ templ Ticker(s Props, oob bool) {
 	</dl>
 }
 
-// BalanceLine is the ticker's balance on mobile. With oob it swaps the one on screen, as a write in place does.
-templ BalanceLine(b Balance, oob bool) {
-	<dl
-		id="mbal"
-		if oob {
-			hx-swap-oob="true"
-		}
-		aria-label={ l10n.T(ctx, "layout.balance") }
-		class="hidden justify-between gap-2 border-b border-line-soft px-3 py-2 text-2xs tabular-nums @max-2xl/console:flex [&_dd]:flex [&_dd]:items-center [&_dd]:gap-2 [&_dt]:text-2xs [&_dt]:uppercase [&_dt]:tracking-widest [&_dt]:text-muted-foreground"
-	>
-		<div><dt>{ l10n.T(ctx, "layout.realized") }</dt><dd>{ prefs.Money(ctx, b.Realized) }</dd></div>
-		<div><dt>{ l10n.T(ctx, "layout.projected") }</dt><dd>{ prefs.Money(ctx, b.Projected) }</dd></div>
-		<div>
-			<dt>{ l10n.T(ctx, "layout.pending") }</dt>
-			<dd>
-				{ strconv.Itoa(len(b.Pending)) }
-				if overdue := b.Overdue(); overdue > 0 {
-					@badge.Badge(badge.Props{Variant: badge.VariantDestructive}) {
-						{ fmt.Sprintf("[%d]", overdue) }
-					}
+// accountActions are settings, theme and sign out: in the header, or in the menu on mobile, where they keep the
+// sheet's 44px targets. The menu closes before settings opens the sheet.
+templ accountActions() {
+	<button type="button" class={ style.TextAction } hx-get="/settings" hx-target="#sheet" onclick="document.getElementById('menu').close()">{ "["+l10n.T(ctx, "nav.settings")+"]" }</button>
+	<button type="button" class={ style.TextAction } onclick={ templ.JSUnsafeFuncCall(cycleTheme) }>{ l10n.T(ctx, "layout.theme") }</button>
+	<form method="post" action="/logout" class="inline"><button type="submit" class={ style.TextAction }>{ l10n.T(ctx, "layout.sign_out") }</button></form>
+}
+
+// railLink is a rail entry, also the menu's: the current screen gets a primary left border.
+const railLink = "group flex border-l-3 border-transparent px-4 py-2.5 text-xs uppercase tracking-widest aria-[current=page]:border-primary aria-[current=page]:bg-line-soft " + style.Inverted
+
+// railLabel is a rail entry's number and name, as in "01 mês".
+templ railLabel(i int, item navItem) {
+	<span class="w-8 flex-none text-muted-foreground group-hover:text-inherit">{ fmt.Sprintf("%02d", i+1) }</span>{ l10n.T(ctx, item.Label) }
+}
+
+// menu is the mobile header's sheet: the rail and the account actions, in place of the desktop's rail and header.
+templ menu(path string) {
+	<dialog id="menu" aria-label={ l10n.T(ctx, "layout.menu") } class="sheet m-0 ml-auto h-dvh max-h-none w-full max-w-110 border-0 bg-background p-0 text-xs text-foreground backdrop:bg-(--scrim)">
+		<div class={ sheet.Panel }>
+			<header class={ style.CN(panel.Head, "mb-0") }>
+				<h2 class={ panel.Title }>{ l10n.T(ctx, "layout.menu") }</h2>
+				<button type="button" class={ style.TextAction } aria-label={ l10n.T(ctx, "sheet.close") } onclick={ templ.JSUnsafeFuncCall(sheet.Close) }>[esc ✕]</button>
+			</header>
+			<nav class="-mx-4 flex flex-col" aria-label={ l10n.T(ctx, "nav.label") }>
+				for i, item := range nav {
+					<a
+						href={ templ.SafeURL(item.Href) }
+						if item.Href == path {
+							aria-current="page"
+						}
+						class={ railLink, "min-h-11 items-center" }
+					>
+						@railLabel(i, item)
+					</a>
 				}
-			</dd>
+			</nav>
+			<div class="mt-auto flex flex-wrap gap-2">
+				@accountActions()
+			</div>
 		</div>
-	</dl>
+	</dialog>
 }
 
 // launcher is the ctrl+k dialog: a prompt over the numbered commands, the first one selected. headScript filters,
@@ -377,9 +365,11 @@ templ launcher(items []navItem) {
 				<button type="button" role="option" onclick={ templ.JSUnsafeFuncCall(cycleTheme) } class={ launcherOption }>
 					@optionLabel(n+2, l10n.T(ctx, "launcher.toggle_theme"))
 				</button>
-				<button type="submit" role="option" form="logout" class={ launcherOption }>
-					@optionLabel(n+3, l10n.T(ctx, "launcher.sign_out"))
-				</button>
+				<form method="post" action="/logout" class="contents">
+					<button type="submit" role="option" class={ launcherOption }>
+						@optionLabel(n+3, l10n.T(ctx, "launcher.sign_out"))
+					</button>
+				</form>
 			</div>
 			@empty.Empty(l10n.T(ctx, "launcher.empty"), "hidden px-2 py-1 peer-[:not(:has([role=option]:not([hidden])))]:block")
 		</div>
