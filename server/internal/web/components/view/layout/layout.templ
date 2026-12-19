@@ -152,6 +152,11 @@ templ HeadScript() {
 		      document.getElementById('launch').focus()
 		    }
 		  })
+		  addEventListener('scroll', e => {
+		    const launch = document.querySelector('.launch')
+		    if (launch && e.target.tagName === 'MAIN' && !launch.contains(document.activeElement)) launch.setAttribute('data-folded', '')
+		  }, true)
+		  addEventListener('focusin', e => e.target.id === 'launch' && e.target.closest('.launch').removeAttribute('data-folded'))
 		  addEventListener('keydown', e => {
 		    if (e.target.id !== 'launch') return
 		    const first = document.querySelector('.launch-suggestions b')

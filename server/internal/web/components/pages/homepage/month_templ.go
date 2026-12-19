@@ -1591,7 +1591,7 @@ func monthContent(page month) templ.Component {
 		if projected < 0 {
 			projectedClass = "text-destructive"
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "<div id=\"month\" class=\"flex flex-col gap-5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "<div id=\"month\" class=\"flex flex-col gap-5 @max-2xl/console:pb-36\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

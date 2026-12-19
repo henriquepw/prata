@@ -303,6 +303,52 @@
     }
   }
 
+  /* Mobile prompt: floats at the bottom, and folded it slides into a square icon-only button at the right. */
+  @variant @max-2xl/console {
+    .launch {
+      --cc: var(--primary);
+      position: fixed;
+      z-index: 10;
+      left: --spacing(3);
+      right: --spacing(3);
+      bottom: --spacing(3);
+      max-height: --spacing(60);
+      overflow: hidden;
+      background: var(--background);
+      transition:
+        --cc var(--snap) var(--ease),
+        left var(--swap) var(--ease),
+        max-height var(--swap) var(--ease),
+        padding var(--swap) var(--ease);
+    }
+
+    .launch > form {
+      transition: opacity var(--swap) var(--ease);
+    }
+
+    .launch-fab {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--swap) var(--ease);
+    }
+
+    .launch[data-folded] {
+      left: calc(100% - --spacing(15));
+      max-height: --spacing(12);
+    }
+
+    .launch[data-folded] > form {
+      opacity: 0;
+    }
+
+    .launch[data-folded] .launch-fab {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   /* The sheet is a dialog outside the console container, so its 44px targets follow the viewport. */
   @variant max-sm {
     .sheet :is([data-slot="button"], [data-slot="input"], [data-slot="native-select"]),

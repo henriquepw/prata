@@ -319,7 +319,7 @@ templ monthContent(page month) {
 			projectedClass = "text-destructive"
 		}
 	}}
-	<div id="month" class="flex flex-col gap-5">
+	<div id="month" class="flex flex-col gap-5 @max-2xl/console:pb-36">
 		if page.Error != "" {
 			<p role="alert" class="text-destructive">! { page.Error }</p>
 		}
