@@ -281,7 +281,7 @@ var en = map[string]string{
 	"month.projected":         "= Projected",
 	"month.daily":             "Daily limit",
 	"month.daily_empty":       "set the monthly income to see the daily limit",
-	"month.daily_budget":      "%s / %s this month",
+	"month.daily_budget":      "%s left this month",
 	"month.daily_spent":       "spent %s",
 	"month.daily_limit":       "limit %s",
 	"month.daily_left":        "%s left (%d%%)",

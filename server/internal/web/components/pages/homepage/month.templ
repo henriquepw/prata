@@ -135,11 +135,11 @@ templ monthSwap(s layout.Props, page month) {
 
 // monthBar is "‹ November 2026 ›", with "[this month]" away from it and the [ ] keys on the right.
 templ monthBar(page month) {
-	<div id="month-bar" class="flex items-center justify-between gap-4">
+	<div id="month-bar" class="flex items-center justify-between gap-4 @max-2xl/console:justify-center">
 		<div class="flex items-center gap-2">
-			<a href={ templ.SafeURL(monthURL(monthOffset(page.Month, -1), page.Filter.ID, page.Weekly)) } class={ style.TextAction } data-key="[" aria-label={ l10n.T(ctx, "month.previous") }>‹</a>
+			<a href={ templ.SafeURL(monthURL(monthOffset(page.Month, -1), page.Filter.ID, page.Weekly)) } class={ style.TextAction, "@max-2xl/console:text-2xl" } data-key="[" aria-label={ l10n.T(ctx, "month.previous") }>‹</a>
 			<span class="min-w-38 text-center tracking-widest uppercase">{ l10n.T(ctx, "month.year", l10n.T(ctx, "month."+page.Month.Month().String()), page.Month.Year()) }</span>
-			<a href={ templ.SafeURL(monthURL(monthOffset(page.Month, 1), page.Filter.ID, page.Weekly)) } class={ style.TextAction } data-key="]" aria-label={ l10n.T(ctx, "month.next") }>›</a>
+			<a href={ templ.SafeURL(monthURL(monthOffset(page.Month, 1), page.Filter.ID, page.Weekly)) } class={ style.TextAction, "@max-2xl/console:text-2xl" } data-key="]" aria-label={ l10n.T(ctx, "month.next") }>›</a>
 			if !page.isCurrent() {
 				<a href={ templ.SafeURL(monthURL(page.Today[:len(monthLayout)], page.Filter.ID, page.Weekly)) } class={ style.TextAction }>{ l10n.T(ctx, "month.current") }</a>
 			}
@@ -149,7 +149,7 @@ templ monthBar(page month) {
 
 var weekdays = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
 
-// dailyBudget is the slot of the daily limit panel: what the month spent on the daily categories, out of their budget,
+// dailyBudget is the slot of the daily limit panel: what is left of the daily categories' budget this month,
 // and the view select. Its form reloads the page without htmx; with it, a change swaps only the panel and what carries
 // the view (the month bar, the statement's links and the prompt's field), pushing the URL.
 templ dailyBudget(page month) {
@@ -163,9 +163,9 @@ templ dailyBudget(page month) {
 			hx-select-oob="#month-bar,#breakdown,#launch-daily"
 			hx-swap="outerHTML"
 			hx-push-url="true"
-			class="flex items-center gap-3"
+			class="flex items-center gap-3 @max-2xl/console:contents"
 		>
-			<span class={ monthKeys }>{ l10n.T(ctx, "month.daily_budget", prefs.Money(ctx, page.Daily.spent()), prefs.Money(ctx, page.Daily.Budget)) }</span>
+			<span class={ monthKeys, "@max-2xl/console:order-last @max-2xl/console:w-full" }>{ l10n.T(ctx, "month.daily_budget", prefs.Money(ctx, page.Daily.Budget-page.Daily.spent())) }</span>
 			<input type="hidden" name="month" value={ page.yearMonth() }/>
 			if page.Filter.ID != "" {
 				<input type="hidden" name="category" value={ page.Filter.ID }/>
@@ -332,7 +332,7 @@ templ monthContent(page month) {
 		</div>
 		@launchPanel(page)
 		<div id="daily">
-			@panel.Panel(l10n.T(ctx, "month.daily"), "", dailyBudget(page)) {
+			@panel.Panel(l10n.T(ctx, "month.daily"), "@max-2xl/console:[&>header]:flex-wrap @max-2xl/console:[&>header]:gap-y-1", dailyBudget(page)) {
 				if !page.Daily.Defined {
 					@empty.Empty(l10n.T(ctx, "month.daily_empty"))
 				} else {

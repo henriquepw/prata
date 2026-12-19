@@ -281,7 +281,7 @@ var ptBR = map[string]string{
 	"month.projected":         "= Projetado",
 	"month.daily":             "Limite diário",
 	"month.daily_empty":       "defina a receita mensal para ver o limite diário",
-	"month.daily_budget":      "%s / %s no mês",
+	"month.daily_budget":      "restam %s no mês",
 	"month.daily_spent":       "gasto %s",
 	"month.daily_limit":       "limite %s",
 	"month.daily_left":        "sobrou %s (%d%%)",
