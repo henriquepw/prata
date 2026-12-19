@@ -65,8 +65,8 @@ func TestWebEnglish_Recurrences(t *testing.T) {
 func TestWebEnglish_Month(t *testing.T) {
 	w := newEnglishClient(t)
 	tz := &http.Cookie{Name: "tz", Value: "America/Sao_Paulo"}
-	w.assertBody("/?month=2026-07", "July 2026", "Previous balance", "+ Income", "− Expenses", "= Realized", "± To confirm",
-		"= Projected", `aria-label="Previous month"`, `aria-label="Next month"`, "[this month]", "switch month", "Statement",
+	w.assertBody("/?month=2026-07", "July 2026", "Previous balance", "+ Income", "− Expenses", "= Realized", "= Projected",
+		`aria-label="Previous month"`, `aria-label="Next month"`, "[this month]", "switch month", "Statement",
 		"no transactions this month")
 
 	w.mustSubmit(http.MethodPost, "/categories", categoryForm("Mercado", "GREEN", "0"))

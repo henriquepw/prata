@@ -50,8 +50,8 @@ func assertInOrder(t *testing.T, body string, texts ...string) {
 }
 
 // boxes is the Month's six boxes in order, each value before its label.
-func boxes(previous, income, outcome, realized, pending, projected string) []string {
-	return []string{previous, "Saldo anterior", income, "+ Entradas", outcome, "− Saídas", realized, "= Realizado", pending, "± A confirmar", projected, "= Projetado"}
+func boxes(previous, income, outcome, realized, projected string) []string {
+	return []string{previous, "Saldo anterior", income, "+ Entradas", outcome, "− Saídas", realized, "= Realizado", projected, "= Projetado"}
 }
 
 func TestWebMonth_AddsUpThePastTheCurrentAndAFutureMonth(t *testing.T) {
@@ -77,9 +77,9 @@ func TestWebMonth_AddsUpThePastTheCurrentAndAFutureMonth(t *testing.T) {
 		month time.Time
 		boxes []string
 	}{
-		{"past", month.AddDate(0, -1, 0), boxes("R$ 5.000,00", "R$ 0,00", "−R$ 100,00", "R$ 4.900,00", "−R$ 50,00", "R$ 4.850,00")},
-		{"current, with the overdue of the past month", month, boxes("R$ 4.900,00", "R$ 1.000,00", "R$ 0,00", "R$ 5.900,00", "−R$ 100,00", "R$ 5.800,00")},
-		{"future", month.AddDate(0, 1, 0), boxes("R$ 5.900,00", "R$ 0,00", "−R$ 30,00", "R$ 5.870,00", "−R$ 50,00", "R$ 5.820,00")},
+		{"past", month.AddDate(0, -1, 0), boxes("R$ 5.000,00", "R$ 0,00", "−R$ 100,00", "R$ 4.900,00", "R$ 4.850,00")},
+		{"current, with the overdue of the past month", month, boxes("R$ 4.900,00", "R$ 1.000,00", "R$ 0,00", "R$ 5.900,00", "R$ 5.800,00")},
+		{"future", month.AddDate(0, 1, 0), boxes("R$ 5.900,00", "R$ 0,00", "−R$ 30,00", "R$ 5.870,00", "R$ 5.820,00")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestWebMonth_ReadsTheMonthInTheUserTimeZone(t *testing.T) {
 			)
 
 			body := get(w.handler, "/", w.cookie, &http.Cookie{Name: "tz", Value: zone}).Body.String()
-			assertInOrder(t, body, boxes("R$ 4.920,00", "R$ 0,00", "−R$ 30,00", "R$ 4.890,00", "R$ 0,00", "R$ 4.890,00")...)
+			assertInOrder(t, body, boxes("R$ 4.920,00", "R$ 0,00", "−R$ 30,00", "R$ 4.890,00", "R$ 4.890,00")...)
 			for _, text := range []string{"Mercado", "6%"} {
 				if !strings.Contains(body, text) {
 					t.Errorf("month lacks %q: %s", text, body)
@@ -227,8 +227,8 @@ func TestWebMonth_TransactionsRedirectsKeepingTheMonth(t *testing.T) {
 
 func TestWebMonth_MonthBar(t *testing.T) {
 	w := newWebClient(t)
-	body := get(w.handler, "/?month=2026-12", w.cookie).Body.String()
-	for _, text := range []string{"dezembro de 2026", `href="/?month=2026-11"`, `href="/?month=2027-01"`, "[mês atual]", `aria-label="Mês anterior"`, `data-key="["`, `data-key="]"`} {
+	body := get(w.handler, "/?month=2025-12", w.cookie).Body.String()
+	for _, text := range []string{"dezembro de 2025", `href="/?month=2025-11"`, `href="/?month=2026-01"`, "[mês atual]", `aria-label="Mês anterior"`, `data-key="["`, `data-key="]"`} {
 		if !strings.Contains(body, text) {
 			t.Errorf("December lacks %q: %s", text, body)
 		}
@@ -260,7 +260,7 @@ func TestWebMonth_CategoryFilterNarrowsTheStatementAndKeepsTheBoxes(t *testing.T
 
 	shown := "/?month=" + month.Format("2006-01")
 	body := get(w.handler, shown+"&category="+categoryID, w.cookie).Body.String()
-	assertInOrder(t, body, boxes("R$ 0,00", "R$ 0,00", "−R$ 75,90", "−R$ 75,90", "−R$ 50,00", "−R$ 125,90")...)
+	assertInOrder(t, body, boxes("R$ 0,00", "R$ 0,00", "−R$ 75,90", "−R$ 75,90", "−R$ 125,90")...)
 	selected := regexp.MustCompile(`<a href="` + regexp.QuoteMeta(shown+"&amp;category="+categoryID) + `"[^>]*aria-current="true"`)
 	if !selected.MatchString(body) {
 		t.Errorf("filtered month does not mark its category as current: %s", body)
